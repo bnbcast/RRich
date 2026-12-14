@@ -38,7 +38,7 @@ function arcSeg(cx, cy, rO, rI, a0, a1, fill) {
 }
 
 function sceneStocks(W, H, color, rng, inst) {
-  var base = H - 34, out = '', x = 16;
+  var base = H - 34, out = '', x = 16, towers = [];
   var n = 8;
   for (var i = 0; i < n; i++) {
     var bw = 26 + rng() * 34, bh = 34 + rng() * (H - 110);
@@ -49,6 +49,7 @@ function sceneStocks(W, H, color, rng, inst) {
       out += '<polygon points="' + scx.toFixed(1) + ',' + (by - 13).toFixed(1) + ' ' + (x + 4).toFixed(1) + ',' + by.toFixed(1) + ' ' + (x + bw - 4).toFixed(1) + ',' + by.toFixed(1) + '" fill="' + color + '" opacity=".75"/>';
       out += '<line x1="' + scx.toFixed(1) + '" x2="' + scx.toFixed(1) + '" y1="' + (by - 13).toFixed(1) + '" y2="' + (by - 24).toFixed(1) + '" stroke="' + color + '" stroke-width="2"/>';
     }
+    towers.push({ x: x, bw: bw, by: by, bh: bh });
     var rows = Math.floor(bh / 16), cols = Math.max(1, Math.floor(bw / 12));
     for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
       if (rng() > 0.45) out += '<rect x="' + (x + 5 + c * 12).toFixed(1) + '" y="' + (by + 7 + r * 16).toFixed(1) + '" width="6" height="8" rx="1" fill="#FFFFFF" opacity="' + (0.25 + rng() * 0.5).toFixed(2) + '"/>';
@@ -56,10 +57,39 @@ function sceneStocks(W, H, color, rng, inst) {
     x += bw + 9;
     if (x > W - 30) break;
   }
+  if (towers.length && inst && inst.sector) {
+    var sector = inst.sector;
+    var tallest = towers.reduce(function (a, b) { return b.bh > a.bh ? b : a; }, towers[0]);
+    var shortest = towers.reduce(function (a, b) { return b.bh < a.bh ? b : a; }, towers[0]);
+    if (/Bank|Financials/.test(sector)) {
+      var tx = tallest.x, tw = tallest.bw, ty = tallest.by;
+      out += '<polygon points="' + tx.toFixed(1) + ',' + ty.toFixed(1) + ' ' + (tx + tw / 2).toFixed(1) + ',' + (ty - 15).toFixed(1) + ' ' + (tx + tw).toFixed(1) + ',' + ty.toFixed(1) + '" fill="' + color + '" opacity=".9"/>';
+      for (var ci2 = 1; ci2 <= 3; ci2++) {
+        var colx = tx + tw * ci2 / 4;
+        out += '<line x1="' + colx.toFixed(1) + '" x2="' + colx.toFixed(1) + '" y1="' + (ty + 3).toFixed(1) + '" y2="' + (ty + 17).toFixed(1) + '" stroke="#FFFFFF" stroke-width="2.4" opacity=".65"/>';
+      }
+    } else if (/Telecom/.test(sector)) {
+      var ax = tallest.x + tallest.bw / 2, ay = tallest.by;
+      out += '<line x1="' + ax + '" x2="' + ax + '" y1="' + ay + '" y2="' + (ay - 30) + '" stroke="' + color + '" stroke-width="3"/>';
+      [10, 19, 28].forEach(function (rr, ri2) {
+        out += '<circle cx="' + ax + '" cy="' + (ay - 30) + '" r="' + rr + '" fill="none" stroke="' + color + '" stroke-width="2" opacity="' + (0.75 - ri2 * 0.2).toFixed(2) + '" stroke-dasharray="42 30"/>';
+      });
+    } else if (/Energy|Materials|Mining/.test(sector)) {
+      var ridge = 'M8 ' + base;
+      towers.forEach(function (t2, ti2) { ridge += ' L' + (t2.x + t2.bw / 2).toFixed(1) + ' ' + (base - 14 - ((ti2 * 37) % 22)).toFixed(1) + ' L' + (t2.x + t2.bw).toFixed(1) + ' ' + base; });
+      out += '<path d="' + ridge + ' L' + (W - 8) + ' ' + base + ' Z" fill="' + color + '" opacity=".5"/>';
+      out += '<circle cx="' + (W - 46) + '" cy="34" r="13" fill="' + color + '" opacity=".55"/>';
+    } else if (/Staples|Consumer/.test(sector)) {
+      var sx = shortest.x - 3, sy = shortest.by - 8, sw = shortest.bw + 6;
+      for (var si3 = 0; si3 < 6; si3++) {
+        out += '<rect x="' + (sx + si3 * sw / 6).toFixed(1) + '" y="' + sy + '" width="' + (sw / 6).toFixed(1) + '" height="10" fill="' + (si3 % 2 ? '#FFFFFF' : color) + '" opacity=".85"/>';
+      }
+    }
+  }
   out += '<line x1="10" x2="' + (W - 10) + '" y1="' + base + '" y2="' + base + '" stroke="' + color + '" stroke-width="2" opacity=".7"/>';
   return out;
 }
-function sceneCouponLine(W, H, color, rng, dome, rough) {
+function sceneCouponLine(W, H, color, rng, dome, rough, inst) {
   var y = H * 0.62, out = '';
   var x0 = 30, x1 = W - 44;
   if (dome) {
@@ -69,12 +99,21 @@ function sceneCouponLine(W, H, color, rng, dome, rough) {
     out += '<circle cx="' + (cx + rw * 0.42 + 4).toFixed(1) + '" cy="' + (y - rw * 0.30).toFixed(1) + '" r="7.5" fill="' + color + '" opacity=".18"/>';
   }
   out += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + y + '" y2="' + y + '" stroke="' + color + '" stroke-width="2.4"/>';
-  var n = 9, i;
+  var n = (inst && inst.slug === 'retail-government-bond') ? 12 : 9, i;
   for (i = 0; i < n; i++) {
     var px = x0 + (x1 - x0) * i / (n - 1);
     var dr = rough ? (3.5 + rng() * 4.5).toFixed(1) : '5.5';
     out += '<circle cx="' + px.toFixed(1) + '" cy="' + y + '" r="' + dr + '" fill="' + color + '"/>';
     out += '<line x1="' + px.toFixed(1) + '" x2="' + px.toFixed(1) + '" y1="' + (y - 12) + '" y2="' + (y + 12) + '" stroke="' + color + '" stroke-width="1.6" opacity=".65"/>';
+  }
+  if (rough) {
+    var crack = '', cj;
+    for (cj = 0; cj <= 12; cj++) {
+      var cpx = x0 + (x1 - x0) * cj / 12;
+      var cpy = y + (cj % 2 ? -7 : 6) + (rng() - 0.5) * 5;
+      crack += (cj ? 'L' : 'M') + cpx.toFixed(1) + ' ' + cpy.toFixed(1) + ' ';
+    }
+    out += '<path d="' + crack + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-dasharray="5 4" opacity=".8"/>';
   }
   var fx = x1 + 16;
   out += '<path d="M' + fx + ' ' + y + ' L' + fx + ' ' + (y - 26) + ' L' + (fx + 18) + ' ' + (y - 21) + ' L' + fx + ' ' + (y - 16) + ' Z" fill="' + color + '"/>';
@@ -115,7 +154,7 @@ function sceneStacks(W, H, color, rng) {
   out += '<text x="16" y="' + (H - 12) + '" font-size="12" fill="' + color + '" opacity=".85">parked &amp; preserved</text>';
   return out;
 }
-function sceneIngots(W, H, color, rng, crypto) {
+function sceneIngots(W, H, color, rng, crypto, ticker) {
   var out = '';
   if (crypto) {
     var cx = W * 0.5, cy = H * 0.5, r = Math.min(W, H) * 0.34, pts = '';
@@ -124,7 +163,7 @@ function sceneIngots(W, H, color, rng, crypto) {
       pts += (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1) + ' ';
     }
     out += '<polygon points="' + pts + '" fill="' + color + '" opacity=".28" stroke="' + color + '" stroke-width="3"/>';
-    out += '<text x="' + cx + '" y="' + (cy + 13) + '" text-anchor="middle" font-size="34" font-weight="800" fill="' + color + '">₿</text>';
+    out += '<text x="' + cx + '" y="' + (cy + 13) + '" text-anchor="middle" font-size="34" font-weight="800" fill="' + color + '">' + (ticker === 'ETH' ? 'Ξ' : '₿') + '</text>';
     return out;
   }
   var base = H - 52, sizes = [0.62, 0.46, 0.32], cx2 = W * 0.5;
@@ -184,11 +223,18 @@ export function renderInstrumentSvg(inst, opts) {
   var isListed = /ETF/.test(inst.ticker || '') || (inst.specs || []).some(function (s) { return /Listed/.test(s[1] || ''); });
   if (inst.classKey === 'money') scene = sceneWaves(W, H, color, rng);
   else if (inst.cat === 'Stocks') scene = sceneStocks(W, H, color, rng, inst);
-  else if (inst.cat === 'Bonds') scene = sceneCouponLine(W, H, color, rng, false, inst.classKey === 'bondCorp');
-  else if (inst.cat === 'Sukuk') scene = sceneCouponLine(W, H, color, rng, true, false);
-  else if (inst.cat === 'Mutual Funds & ETFs') scene = isListed ? sceneBars(W, H, color, rng) : sceneDonut(W, H, color, rng);
+  else if (inst.cat === 'Bonds') scene = sceneCouponLine(W, H, color, rng, false, inst.classKey === 'bondCorp', inst);
+  else if (inst.cat === 'Sukuk') scene = sceneCouponLine(W, H, color, rng, true, false, inst);
+  else if (inst.cat === 'Mutual Funds & ETFs') {
+    scene = isListed ? sceneBars(W, H, color, rng) : sceneDonut(W, H, color, rng);
+    if (inst.slug === 'target-retirement-fund') {
+      scene += '<path d="M' + (W * 0.16) + ' ' + (H * 0.78) + ' Q ' + (W * 0.42) + ' ' + (H * 0.16) + ' ' + (W * 0.68) + ' ' + (H * 0.30) + '" fill="none" stroke="' + color + '" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/>';
+      scene += '<polygon points="' + (W * 0.68) + ',' + (H * 0.30) + ' ' + (W * 0.68 - 14) + ',' + (H * 0.30 - 2) + ' ' + (W * 0.68 - 3) + ',' + (H * 0.30 + 12) + '" fill="' + color + '"/>';
+      scene += '<text x="' + (W * 0.70) + '" y="' + (H * 0.30 + 30) + '" font-size="12" fill="' + color + '" opacity=".9">glidepath</text>';
+    }
+  }
   else if (inst.cat === 'Deposits & Money Market') scene = inst.classKey === 'money' ? sceneWaves(W, H, color, rng) : sceneStacks(W, H, color, rng);
-  else if (inst.cat === 'Gold, Commodities & Crypto') scene = inst.slug === 'energy-commodity-proxy' ? sceneBarrel(W, H, color, rng) : sceneIngots(W, H, color, rng, inst.classKey === 'crypto');
+  else if (inst.cat === 'Gold, Commodities & Crypto') scene = inst.slug === 'energy-commodity-proxy' ? sceneBarrel(W, H, color, rng) : sceneIngots(W, H, color, rng, inst.classKey === 'crypto', inst.ticker);
   else scene = sceneStacks(W, H, color, rng);
   var dots = [1, 2, 3, 4, 5].map(function (i) {
     return '<circle cx="' + (W - 78 + i * 13) + '" cy="' + (H - 18) + '" r="4" fill="' + (i <= (inst.risk || 3) ? color : 'rgba(128,128,140,.35)') + '"/>';

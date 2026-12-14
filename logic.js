@@ -515,7 +515,7 @@
   }
   function parseAllocationRules(text) {
     if (typeof text !== 'string') return null;
-    var weights = {}, bandPp = 5, errors = [], duplicates = [], locks = [], mins = {}, maxs = {}, lines = text.split(/\r?\n/);
+    var weights = {}, bandPp = 5, errors = [], duplicates = [], locks = [], mins = {}, maxs = {}, adds = {}, conditionals = [], equalize = false, presetRef = '', lines = text.split(/\r?\n/);
     function num(s) { return parseFloat(String(s).replace(',', '.')); }
     function stripComment(line) {
       var inQ = false, i;
@@ -541,6 +541,24 @@
         if (!(mmVal >= 0) || mmVal > 100) errors.push({ line: lineNo, text: raw.trim(), reason: mMM[1].toLowerCase() + ' must be between 0 and 100', hint: 'Try: ' + mMM[1].toLowerCase() + ' ' + mmTk + ' 10%' });
         else if (mMM[1].toLowerCase() === 'min') mins[mmTk] = mmVal;
         else maxs[mmTk] = mmVal;
+        return;
+      }
+      var mPreset = line.match(/^(?:use\s+preset|preset)\s+(.+)$/i);
+      if (mPreset) { presetRef = mPreset[1].trim().replace(/^"|"$/g, ''); return; }
+      if (/^(equalize|set\s+all\s+equal)$/i.test(line)) { equalize = true; return; }
+      var mCond = line.match(/^if\s+([A-Za-z0-9.\-]{1,12}|"[^"]{1,40}")\s+(above|below)\s+(\d+(?:[.,]\d+)?)\s*%?\s+then\s+(max|min|target)\s+([A-Za-z0-9.\-]{1,12}|"[^"]{1,40}")\s*:?\s+(\d+(?:[.,]\d+)?)\s*%?$/i);
+      if (mCond) {
+        conditionals.push({
+          ticker: mCond[1].replace(/^"|"$/g, '').toUpperCase(), op: mCond[2].toLowerCase(), threshold: num(mCond[3]),
+          action: mCond[4].toLowerCase(), targetTicker: mCond[5].replace(/^"|"$/g, '').toUpperCase(), value: num(mCond[6]), line: lineNo
+        });
+        return;
+      }
+      var mAdd = line.match(/^(?:add|increase)\s+([A-Za-z0-9.\-]{1,12}|"[^"]{1,40}")\s*:?\s*(?:by\s+)?(\d+(?:[.,]\d+)?)\s*(?:pp|%)?$/i);
+      if (mAdd) {
+        var addTk = mAdd[1].replace(/^"|"$/g, '').toUpperCase(), addVal = num(mAdd[2]);
+        if (!(addVal >= 0) || addVal > 100) errors.push({ line: lineNo, text: raw.trim(), reason: 'add amount must be between 0 and 100', hint: 'Try: add ' + addTk + ' 5%' });
+        else adds[addTk] = (adds[addTk] || 0) + addVal;
         return;
       }
       var mBand = line.match(/^band\s*:?\s+(\d+(?:[.,]\d+)?)\s*(?:pp|%)?$/i);
@@ -569,7 +587,7 @@
     var total = 0;
     Object.keys(weights).forEach(function (k) { total += weights[k]; });
     if (total > 100.0001) errors.push({ line: 0, text: '', reason: 'targets total ' + total.toFixed(1) + '% (>100%)', hint: 'Reduce somewhere by ' + (total - 100).toFixed(1) + 'pp' });
-    return { weightsByTicker: weights, bandPp: bandPp, errors: errors, duplicates: duplicates, totalPct: total, locks: locks, mins: mins, maxs: maxs };
+    return { weightsByTicker: weights, bandPp: bandPp, errors: errors, duplicates: duplicates, totalPct: total, locks: locks, mins: mins, maxs: maxs, adds: adds, equalize: equalize, presetRef: presetRef, conditionals: conditionals };
   }
   function feeAdjustedReturn(grossReturn, annualFee) {
     if (!isNum(grossReturn) || !isNum(annualFee)) return null;

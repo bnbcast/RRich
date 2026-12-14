@@ -308,11 +308,18 @@
   function pushExtraStock(row, market, currency, classKey) {
     var tk = row[0], nm = row[1], sector = row[2];
     var isFin = sector.indexOf('Financials') === 0;
-    var howText = isFin
-      ? 'What to check in the annual report: loan/deposit growth quality, NPL and coverage, fee-income share, and capital buffers. Bank earnings swing with the credit cycle.'
-      : (sector.indexOf('Energy') === 0 || sector.indexOf('Materials') === 0
-        ? 'What to check: commodity price exposure, position on the cost curve, capex/project execution, and hedging policy. Earnings follow the commodity cycle, not the calendar.'
-        : 'What to check: revenue segment mix, margin trend vs sector peers, balance-sheet leverage, and governance (controlling shareholder, related-party transactions).');
+    var howText;
+    if (isFin) howText = 'What to check in the annual report: loan/deposit growth quality, NPL and coverage, fee-income share, and capital buffers. Bank earnings swing with the credit cycle — compare through-cycle ROTCE, not one good year.';
+    else if (sector.indexOf('Energy') === 0 || sector.indexOf('Materials') === 0) howText = 'What to check: commodity price exposure, position on the cost curve, capex/project execution, reserve life, and hedging policy. Earnings follow the commodity cycle, not the calendar — size for the down-cycle.';
+    else if (/Telecom|Communication/.test(sector)) howText = 'What to check: subscriber/ARPU trends, capex per incremental user, spectrum and tower costs, and regulatory pricing. Connectivity cash flows look stable until a price war starts.';
+    else if (/Healthcare/.test(sector)) howText = 'What to check: product/segment mix (branded vs generic, devices vs services), regulatory pricing exposure, R&D or capex payback, and receivable days. Healthcare demand is steadier, margins are not.';
+    else if (/Real Estate/.test(sector)) howText = 'What to check: presales/marketing sales vs recognition, land-bank carrying cost, leverage and refinancing walls, and recurring income share. Property earnings arrive in lumps — cash conversion tells the truth.';
+    else if (/Industrials/.test(sector)) howText = 'What to check: order backlog quality, segment cycle exposure, working-capital absorption, and aftermarket/recurring revenue share. Industrial profits follow customers\u2019 capex, with a lag.';
+    else if (/Consumer Staples/.test(sector)) howText = 'What to check: volume vs price/mix in growth, input-cost pass-through (commodities, FX), distribution reach, and private-label pressure. Staples fall less — and usually grow less — than cyclicals.';
+    else if (/Consumer Discretionary/.test(sector)) howText = 'What to check: same-store/outlet growth, ticket size vs footfall, inventory discipline, and operating leverage. Discretionary spending is the first line cut in weak years.';
+    else if (/Technology/.test(sector)) howText = 'What to check: revenue concentration (one product/customer?), gross-margin durability, R&D efficiency, and valuation sensitivity to growth disappointment. Tech multiples compress fast.';
+    else if (/Utilities/.test(sector)) howText = 'What to check: regulated tariff/return framework, fuel/pass-through mechanisms, capex programme funding, and dividend coverage from operating cash flow.';
+    else howText = 'What to check: revenue segment mix, margin trend vs sector peers, balance-sheet leverage, and governance (controlling shareholder, related-party transactions).';
     var slugKey = tk.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     if (CORE.some(function (x) { return x.slug === slugKey; })) slugKey += (currency === 'IDR' ? '-idx' : '-us');
     CORE.push(inst({
@@ -327,7 +334,7 @@
       keyRisks: ['Single-name concentration', 'Sector cycle swings', 'Earnings disappointment'].concat(currency === 'USD' ? ['USD/IDR moves for IDR-based investors'] : []),
       pros: ['Direct ownership of a listed company', currency === 'IDR' ? 'IDR-denominated, no FX layer' : 'Global large-cap exposure'],
       suitableFor: 'Single-stock sleeves only with deliberate sizing; prefer diversified funds for core exposure.',
-      specs: [['Sector', sector], ['Market', market], ['Currency', currency], ['Article type', 'Concise core article']]
+      specs: [['Sector', sector], ['Market', market], ['Currency', currency], ['Article type', 'Concise core article'], ['Data policy', 'Illustrative assumptions — verify in filings'], ['Check first', 'Annual report + latest disclosures']]
     }));
   }
   IDX_EXTRA.forEach(function (r) { pushExtraStock(r, 'IDX', 'IDR', 'equityID'); });

@@ -196,6 +196,23 @@ t('parseAllocationRules v2 syntaxes', () => {
   const badLock = L.parseAllocationRules('lock\nband -5pp');
   assert.equal(badLock.errors.length, 2);
 });
+t('parseAllocationRules v3 interpreter semantics', () => {
+  const r = L.parseAllocationRules('use preset balanced-core\nadd VOO 5%\nincrease BBCA by 2.5\nequalize\nif VOO above 40% then max VOO 30%\nif RDPU below 10% then min RDPU 15%');
+  assert.equal(r.presetRef, 'balanced-core');
+  assert.equal(r.adds.VOO, 5);
+  assert.equal(r.adds.BBCA, 2.5);
+  assert.equal(r.equalize, true);
+  assert.equal(r.conditionals.length, 2);
+  assert.deepEqual(
+    { t: r.conditionals[0].ticker, op: r.conditionals[0].op, th: r.conditionals[0].threshold, a: r.conditionals[0].action, tt: r.conditionals[0].targetTicker, v: r.conditionals[0].value },
+    { t: 'VOO', op: 'above', th: 40, a: 'max', tt: 'VOO', v: 30 }
+  );
+  assert.equal(r.conditionals[1].action, 'min');
+  const empty = L.parseAllocationRules('');
+  assert.equal(empty.equalize, false);
+  assert.deepEqual(empty.adds, {});
+  assert.deepEqual(empty.conditionals, []);
+});
 
 const CAT = D.catalog();
 t('catalog size >= 12000', () => assert.ok(CAT.length >= 12000, 'size=' + CAT.length));

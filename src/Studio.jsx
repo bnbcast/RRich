@@ -126,7 +126,8 @@ const RULE_TEMPLATES = [
   { id: 'sleepwell', label: 'Sleep-well / emergency first', code: '# Cash first, growth second\nRDPU target 50%\nRDPT target 30%\nRDS target 20%\nband 5pp' },
   { id: 'lazyglobal', label: 'Lazy global', code: '# One global core\nVOO target 35%\nVXUS target 15%\nRDS target 30%\nRD-EMAS target 10%\nRDPU target 10%\nband 5pp' },
   { id: 'preservation', label: 'Preservation', code: '# Preservation\nRDPU target 35%\nTD target 35%\nFR target 20%\nRD-EMAS target 10%\nband 3pp' },
-  { id: 'lockedcore', label: 'Locked core (lock/min/max)', code: '# Keep cash locked, floor equity exposure\nlock RDPU\nVOO target 30%\nmin VOO 20%\nmax QQQ 15%\n"IDX30 ETF" target 25%\nband 5pp' }
+  { id: 'lockedcore', label: 'Locked core (lock/min/max)', code: '# Keep cash locked, floor equity exposure\nlock RDPU\nVOO target 30%\nmin VOO 20%\nmax QQQ 15%\n"IDX30 ETF" target 25%\nband 5pp' },
+  { id: 'interpreter', label: 'Interpreter tour (preset/add/if)', code: '# Full semantics: load a preset, tweak it\nuse preset balanced-core\nadd RD-EMAS 5%\nif RDPU below 10% then min RDPU 15%\nlock RDPU\nband 5pp' }
 ];
 
 export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
@@ -365,28 +366,60 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
   function applyRules() {
     const parsed = L.parseAllocationRules(rulesText);
     setBandPp(parsed.bandPp);
-    const holdingTickers = new Set(resolved.map((h) => h.inst.ticker.toUpperCase()));
-    const unknownTickers = Object.keys(parsed.weightsByTicker).filter((t) => !holdingTickers.has(t));
-    const allErrors = parsed.errors.concat(unknownTickers.map((t) => ({ line: 0, text: t, reason: t + ' is not in your current holdings', hint: 'Add it from the Library first, or fix the spelling' })));
+    // Working universe: current holdings, or a preset's holdings if `use preset` is set.
+    let work = holdings.map((h) => ({ slug: h.slug, ticker: (bySlug.get(h.slug) || {}).ticker || '', weight: h.weight }));
+    let presetUsed = null;
+    const presetErrors = [];
+    if (parsed.presetRef) {
+      const refSlug = String(parsed.presetRef).toLowerCase().replace(/\s+/g, '-');
+      const preset = D.PRESETS.find((p) => p.id === refSlug || p.title.toLowerCase() === String(parsed.presetRef).toLowerCase());
+      if (preset) {
+        presetUsed = preset;
+        work = preset.holdings.map((h) => ({ slug: h.slug, ticker: (bySlug.get(h.slug) || {}).ticker || '', weight: h.weight }));
+      } else {
+        presetErrors.push({ line: 0, text: parsed.presetRef, reason: 'preset not found', hint: 'Try: use preset balanced-core' });
+      }
+    }
+    const workTickers = new Set(work.map((w) => w.ticker.toUpperCase()));
+    const referenced = new Set([].concat(Object.keys(parsed.weightsByTicker), Object.keys(parsed.adds || {}), (parsed.conditionals || []).map((c) => c.targetTicker)));
+    const unknownTickers = Array.from(referenced).filter((t) => !workTickers.has(t));
+    const allErrors = parsed.errors.concat(presetErrors, unknownTickers.map((t) => ({ line: 0, text: t, reason: t + ' is not in the working portfolio', hint: 'Add it from the Library first, fix the spelling, or use a preset that contains it' })));
     setRulesErrors(allErrors);
-    const byTicker = {};
-    catalog.forEach((c) => { if (c.core) byTicker[c.ticker.toUpperCase()] = c.slug; });
-    const matched = holdings.filter((h) => { const inst = bySlug.get(h.slug); return inst && parsed.weightsByTicker[inst.ticker.toUpperCase()] != null; });
-    if (!matched.length) { toast('No rules matched current holdings'); addLog('Rules: no holdings matched'); return; }
+    const matched = work.filter((w) => parsed.weightsByTicker[w.ticker.toUpperCase()] != null);
+    const hasAnyAction = matched.length > 0 || parsed.equalize || Object.keys(parsed.adds || {}).length > 0 || (parsed.conditionals || []).length > 0 || presetUsed;
+    if (!hasAnyAction) { toast('No rules matched current holdings'); addLog('Rules: no holdings matched'); return; }
     pushUndo();
     const lockSet = new Set((parsed.locks || []).map((t) => String(t).toUpperCase()));
     const desired = {};
-    holdings.forEach((h) => {
-      const inst = bySlug.get(h.slug);
-      const tk = inst ? inst.ticker.toUpperCase() : '';
-      if (lockSet.has(tk)) desired[h.slug] = h.weight;
-      else if (parsed.weightsByTicker[tk] != null) desired[h.slug] = parsed.weightsByTicker[tk];
-      else desired[h.slug] = h.weight;
+    work.forEach((w) => {
+      const tk = w.ticker.toUpperCase();
+      const current = holdings.find((h) => h.slug === w.slug);
+      if (lockSet.has(tk)) desired[w.slug] = current ? current.weight : w.weight;
+      else if (parsed.weightsByTicker[tk] != null) desired[w.slug] = parsed.weightsByTicker[tk];
+      else if (parsed.equalize) desired[w.slug] = 100 / Math.max(1, work.length);
+      else desired[w.slug] = w.weight;
+    });
+    // add/increase: percentage-point deltas on unlocked holdings.
+    work.forEach((w) => {
+      const tk = w.ticker.toUpperCase();
+      if (!lockSet.has(tk) && parsed.adds && parsed.adds[tk] != null) desired[w.slug] = Math.max(0, desired[w.slug] + parsed.adds[tk]);
+    });
+    // Conditionals evaluated against desired weights, in script order.
+    (parsed.conditionals || []).forEach((cond) => {
+      const srcW = work.find((w) => w.ticker.toUpperCase() === cond.ticker);
+      const tgtW = work.find((w) => w.ticker.toUpperCase() === cond.targetTicker);
+      if (!srcW || !tgtW || lockSet.has(cond.targetTicker)) return;
+      const srcVal = desired[srcW.slug];
+      const fires = cond.op === 'above' ? srcVal > cond.threshold : srcVal < cond.threshold;
+      if (!fires) return;
+      if (cond.action === 'max') desired[tgtW.slug] = Math.min(desired[tgtW.slug], cond.value);
+      else if (cond.action === 'min') desired[tgtW.slug] = Math.max(desired[tgtW.slug], cond.value);
+      else desired[tgtW.slug] = cond.value;
     });
     let lockedSum = 0;
-    holdings.forEach((h) => { const inst = bySlug.get(h.slug); if (inst && lockSet.has(inst.ticker.toUpperCase())) lockedSum += desired[h.slug]; });
+    work.forEach((w) => { if (lockSet.has(w.ticker.toUpperCase())) lockedSum += desired[w.slug]; });
     const pool = Math.max(0, 100 - lockedSum);
-    const unlocked = holdings.filter((h) => { const inst = bySlug.get(h.slug); return !(inst && lockSet.has(inst.ticker.toUpperCase())); });
+    const unlocked = work.filter((w) => !lockSet.has(w.ticker.toUpperCase()));
     function scaleUnlockedToPool() {
       const s = unlocked.reduce((acc, h) => acc + desired[h.slug], 0);
       if (s > 0) unlocked.forEach((h) => { desired[h.slug] *= pool / s; });
@@ -401,13 +434,20 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
       if (parsed.maxs && parsed.maxs[tk] != null && desired[h.slug] > parsed.maxs[tk]) { desired[h.slug] = parsed.maxs[tk]; bounded = true; }
     });
     if (bounded) scaleUnlockedToPool();
-    const fixed = holdings.map((h) => ({ slug: h.slug, weight: desired[h.slug] }));
-    setHoldings(fixed); setPresetId(''); setSimYear(0); setPlaying(false);
-    toast('Rules applied (' + matched.length + ' matched)');
+    const fixed = work.map((w) => ({ slug: w.slug, weight: desired[w.slug] }));
+    if (presetUsed) { setPositions(gridPositions(fixed)); setLinks(chainLinks(fixed)); }
+    setHoldings(fixed);
+    setPresetId(presetUsed && !matched.length && !Object.keys(parsed.adds || {}).length && !parsed.equalize ? presetUsed.id : '');
+    setSimYear(0); setPlaying(false);
+    toast(presetUsed ? 'Preset loaded via rules: ' + presetUsed.title : 'Rules applied (' + matched.length + ' matched)');
     const extras = [];
     if (lockSet.size) extras.push('locked ' + Array.from(lockSet).join(', '));
     if (parsed.mins && Object.keys(parsed.mins).length) extras.push('mins ' + Object.keys(parsed.mins).map((k) => k + '≥' + parsed.mins[k] + '%').join(', '));
     if (parsed.maxs && Object.keys(parsed.maxs).length) extras.push('maxs ' + Object.keys(parsed.maxs).map((k) => k + '≤' + parsed.maxs[k] + '%').join(', '));
+    if (presetUsed) extras.push('preset ' + presetUsed.title);
+    if (parsed.equalize) extras.push('equalize baseline');
+    if (parsed.adds && Object.keys(parsed.adds).length) extras.push('adds ' + Object.keys(parsed.adds).map((k) => k + '+' + parsed.adds[k] + 'pp').join(', '));
+    if (parsed.conditionals && parsed.conditionals.length) extras.push(parsed.conditionals.length + ' conditional(s) evaluated');
     addLog('Rules applied: ' + matched.map((h) => (bySlug.get(h.slug) || {}).ticker + '→' + parsed.weightsByTicker[bySlug.get(h.slug).ticker.toUpperCase()] + '%').join(', ') + ' · band ' + parsed.bandPp + 'pp' + (extras.length ? ' · ' + extras.join(' · ') : '') + (parsed.errors.length ? ' · ' + parsed.errors.length + ' unparsed line(s)' : ''));
   }
   function exportCsv() {
@@ -819,6 +859,10 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
                       {parsedPreview.locks && parsedPreview.locks.length > 0 && <> · locked <b>{parsedPreview.locks.join(', ')}</b></>}
                       {parsedPreview.mins && Object.keys(parsedPreview.mins).length > 0 && <> · min {Object.keys(parsedPreview.mins).map((k) => k + '≥' + parsedPreview.mins[k] + '%').join(', ')}</>}
                       {parsedPreview.maxs && Object.keys(parsedPreview.maxs).length > 0 && <> · max {Object.keys(parsedPreview.maxs).map((k) => k + '≤' + parsedPreview.maxs[k] + '%').join(', ')}</>}
+                      {parsedPreview.presetRef ? <> · preset <b>{parsedPreview.presetRef}</b></> : null}
+                      {parsedPreview.equalize ? <> · <b>equalize</b></> : null}
+                      {parsedPreview.adds && Object.keys(parsedPreview.adds).length > 0 && <> · adds {Object.keys(parsedPreview.adds).map((k) => k + '+' + parsedPreview.adds[k] + 'pp').join(', ')}</>}
+                      {parsedPreview.conditionals && parsedPreview.conditionals.length > 0 && <> · {parsedPreview.conditionals.length} conditional(s)</>}
                       {previewUnknown.length > 0 && <span className="neg"> · not in portfolio: {previewUnknown.join(', ')}</span>}
                       {parsedPreview.duplicates.length > 0 && <span className="neg"> · duplicate lines: {parsedPreview.duplicates.join(', ')}</span>}
                     </div>
@@ -839,7 +883,7 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                     <button type="button" className="btn btn-sm btn-primary" onClick={applyRules}>▶ Apply rules</button>
                     <button type="button" className="btn btn-sm" onClick={() => { setRulesText(rulesTextFor(holdings, bySlug)); setRulesErrors([]); }}>Regenerate from holdings</button>
-                    <span className="small muted" style={{ alignSelf: 'center' }}>Syntax: <span className="mono">TICKER target 20%</span> · <span className="mono">TICKER: 20%</span> · <span className="mono">"IDX30 ETF" 30%</span> · <span className="mono">band 5pp</span> · <span className="mono">lock TICKER</span> (keep weight) · <span className="mono">min/max TICKER N%</span> · <span className="mono"># comments</span> · comma decimals accepted (12,5%)</span>
+                    <span className="small muted" style={{ alignSelf: 'center' }}>Syntax: <span className="mono">TICKER target 20%</span> · <span className="mono">TICKER: 20%</span> · <span className="mono">"IDX30 ETF" 30%</span> · <span className="mono">band 5pp</span> · <span className="mono">lock TICKER</span> (keep weight) · <span className="mono">min/max TICKER N%</span> · <span className="mono">add TICKER N%</span> · <span className="mono">equalize</span> · <span className="mono">use preset balanced-core</span> · <span className="mono">if TICKER above N% then max TICKER M%</span> · <span className="mono"># comments</span> · comma decimals accepted (12,5%)</span>
                   </div>
                 </div>
               )}
