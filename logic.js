@@ -515,7 +515,7 @@
   }
   function parseAllocationRules(text) {
     if (typeof text !== 'string') return null;
-    var weights = {}, bandPp = 5, errors = [], duplicates = [], locks = [], mins = {}, maxs = {}, adds = {}, conditionals = [], equalize = false, presetRef = '', weightLines = {}, addLines = {}, lines = text.split(/\r?\n/);
+    var weights = {}, bandPp = 5, errors = [], duplicates = [], locks = [], mins = {}, maxs = {}, adds = {}, conditionals = [], equalize = false, presetRef = '', weightLines = {}, addLines = {}, removes = [], only = null, scales = {}, scaleLines = {}, echoes = [], lines = text.split(/\r?\n/);
     function num(s) { return parseFloat(String(s).replace(',', '.')); }
     function stripComment(line) {
       var inQ = false, i;
@@ -541,6 +541,31 @@
         if (!(mmVal >= 0) || mmVal > 100) errors.push({ line: lineNo, text: raw.trim(), reason: mMM[1].toLowerCase() + ' must be between 0 and 100', hint: 'Try: ' + mMM[1].toLowerCase() + ' ' + mmTk + ' 10%' });
         else if (mMM[1].toLowerCase() === 'min') mins[mmTk] = mmVal;
         else maxs[mmTk] = mmVal;
+        return;
+      }
+      var mEcho = line.match(/^echo\s+"([^"]*)"$/i);
+      if (mEcho) { echoes.push({ text: mEcho[1], line: lineNo }); return; }
+      var mRemove = line.match(/^remove\s+(.+)$/i);
+      if (mRemove) {
+        mRemove[1].split(',').forEach(function (part) {
+          var tk2 = part.trim().replace(/^"|"$/g, '').toUpperCase();
+          if (/^[A-Z0-9.\-]{1,12}$/.test(tk2) || /^[^"]{1,40}$/.test(tk2)) removes.push({ ticker: tk2, line: lineNo });
+          else errors.push({ line: lineNo, text: raw.trim(), reason: 'could not parse ticker in remove', hint: 'Try: remove SR' });
+        });
+        return;
+      }
+      var mOnly = line.match(/^(?:keep\s+only|only)\s+(.+)$/i);
+      if (mOnly) {
+        var onlyTickers = mOnly[1].split(',').map(function (p) { return p.trim().replace(/^"|"$/g, '').toUpperCase(); }).filter(Boolean);
+        if (onlyTickers.length) only = { tickers: onlyTickers, line: lineNo };
+        else errors.push({ line: lineNo, text: raw.trim(), reason: 'keep only needs at least one ticker', hint: 'Try: keep only VOO, RDPU' });
+        return;
+      }
+      var mScaleTk = line.match(/^scale\s+([A-Za-z0-9.\-]{1,12}|"[^"]{1,40}")\s+by\s+(\d+(?:[.,]\d+)?)\s*%?$/i);
+      if (mScaleTk) {
+        var scTk = mScaleTk[1].replace(/^"|"$/g, '').toUpperCase(), scVal = num(mScaleTk[2]);
+        if (!(scVal >= 0) || scVal > 500) errors.push({ line: lineNo, text: raw.trim(), reason: 'scale factor must be between 0 and 500%', hint: 'Try: scale VOO by 80%' });
+        else { scales[scTk] = scVal / 100; scaleLines[scTk] = lineNo; }
         return;
       }
       var mPreset = line.match(/^(?:use\s+preset|preset)\s+(.+)$/i);
@@ -588,7 +613,7 @@
     var total = 0;
     Object.keys(weights).forEach(function (k) { total += weights[k]; });
     if (total > 100.0001) errors.push({ line: 0, text: '', reason: 'targets total ' + total.toFixed(1) + '% (>100%)', hint: 'Reduce somewhere by ' + (total - 100).toFixed(1) + 'pp' });
-    return { weightsByTicker: weights, bandPp: bandPp, errors: errors, duplicates: duplicates, totalPct: total, locks: locks, mins: mins, maxs: maxs, adds: adds, equalize: equalize, presetRef: presetRef, conditionals: conditionals, weightLines: weightLines, addLines: addLines };
+    return { weightsByTicker: weights, bandPp: bandPp, errors: errors, duplicates: duplicates, totalPct: total, locks: locks, mins: mins, maxs: maxs, adds: adds, equalize: equalize, presetRef: presetRef, conditionals: conditionals, weightLines: weightLines, addLines: addLines, removes: removes, only: only, scales: scales, scaleLines: scaleLines, echoes: echoes };
   }
   /* Full Rules interpreter: executes a parsed script over a universe of
      {slug,ticker,weight} and returns a per-statement trace. Pure and
@@ -613,6 +638,24 @@
       });
     }
     function isLocked(tk) { return !!lockSet[tk]; }
+    // Universe surgery first: keep-only filter, then explicit removals.
+    if (parsed.only && parsed.only.tickers && parsed.only.tickers.length) {
+      var beforeOnly = work.length;
+      work = work.filter(function (w) { return parsed.only.tickers.indexOf(w.ticker) > -1; });
+      if (!work.length) return null;
+      work.forEach(function (w) { desired[w.slug] = w.weight; });
+      if (work.length < beforeOnly) snapshot('keep only ' + parsed.only.tickers.join(', '), parsed.only.line || 0);
+    }
+    if (parsed.removes && parsed.removes.length) {
+      var removedLabels = [];
+      parsed.removes.forEach(function (rm) {
+        for (var ri = 0; ri < work.length; ri++) {
+          if (work[ri].ticker === rm.ticker) { work.splice(ri, 1); removedLabels.push(rm.ticker); break; }
+        }
+      });
+      if (!work.length) return null;
+      if (removedLabels.length) snapshot('remove ' + removedLabels.join(', '), parsed.removes[0].line || 0);
+    }
     // Baseline: locks keep current, equalize shares evenly, else universe weight.
     work.forEach(function (w) {
       if (isLocked(w.ticker)) desired[w.slug] = isNum(currentBySlug[w.slug]) ? currentBySlug[w.slug] : w.weight;
@@ -620,6 +663,7 @@
       else desired[w.slug] = w.weight;
     });
     if (parsed.equalize) snapshot('Equalize baseline (' + work.length + ' holdings)', 0);
+    (parsed.echoes || []).forEach(function (e) { snapshot('echo: ' + e.text, e.line || 0); });
     // Target statements, in script line order.
     var targetOrder = work.filter(function (w) { return parsed.weightsByTicker && parsed.weightsByTicker[w.ticker] != null; });
     targetOrder.sort(function (a, b) { return ((parsed.weightLines || {})[a.ticker] || 0) - ((parsed.weightLines || {})[b.ticker] || 0); });
@@ -634,6 +678,13 @@
       if (isLocked(w.ticker)) { snapshot('add ' + w.ticker + ' skipped (locked)', (parsed.addLines || {})[w.ticker] || 0); return; }
       desired[w.slug] = Math.max(0, desired[w.slug] + parsed.adds[w.ticker]);
       snapshot('add ' + w.ticker + ' +' + parsed.adds[w.ticker] + 'pp -> ' + desired[w.slug].toFixed(1) + '%', (parsed.addLines || {})[w.ticker] || 0);
+    });
+    // Scale statements: multiply desired weight by a factor (unlocked only).
+    work.forEach(function (w) {
+      if (!parsed.scales || parsed.scales[w.ticker] == null) return;
+      if (isLocked(w.ticker)) { snapshot('scale ' + w.ticker + ' skipped (locked)', (parsed.scaleLines || {})[w.ticker] || 0); return; }
+      desired[w.slug] = Math.max(0, desired[w.slug] * parsed.scales[w.ticker]);
+      snapshot('scale ' + w.ticker + ' by ' + Math.round(parsed.scales[w.ticker] * 100) + '% -> ' + desired[w.slug].toFixed(1) + '%', (parsed.scaleLines || {})[w.ticker] || 0);
     });
     // Conditionals against desired weights, script order.
     (parsed.conditionals || []).forEach(function (cond) {

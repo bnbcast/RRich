@@ -233,6 +233,30 @@ t('parseAllocationRules v3 interpreter semantics', () => {
   assert.deepEqual(empty.adds, {});
   assert.deepEqual(empty.conditionals, []);
 });
+t('executeRules v4 universe surgery + scale + echo', () => {
+  const p4 = L.parseAllocationRules('keep only VOO, BBB\nscale VOO by 50%\necho "checkpoint"\nVOO target 60%');
+  assert.deepEqual(p4.only.tickers, ['VOO', 'BBB']);
+  assert.equal(p4.scales.VOO, 0.5);
+  assert.equal(p4.echoes[0].text, 'checkpoint');
+  assert.equal(p4.echoes[0].line, 3);
+  const exec = L.executeRules(p4, [
+    { slug: 'voo', ticker: 'VOO', weight: 50 }, { slug: 'sr', ticker: 'SR', weight: 20 }, { slug: 'bbb', ticker: 'BBB', weight: 30 }
+  ]);
+  assert.deepEqual(exec.weights.map((w) => w.ticker).sort(), ['BBB', 'VOO']);
+  assert.ok(exec.steps.some((s) => /keep only/.test(s.label)));
+  assert.ok(exec.steps.some((s) => /echo: checkpoint/.test(s.label)));
+  assert.ok(exec.steps.some((s) => /scale VOO by 50%/.test(s.label)));
+  approx(exec.weights.reduce((s, x) => s + x.weight, 0), 100, 1e-9);
+  const rm = L.executeRules(L.parseAllocationRules('remove BBB'), [
+    { slug: 'a', ticker: 'AAA', weight: 40 }, { slug: 'b', ticker: 'BBB', weight: 60 }
+  ]);
+  assert.equal(rm.weights.length, 1);
+  approx(rm.weights[0].weight, 100, 1e-9);
+  assert.ok(rm.steps.some((s) => /remove BBB/.test(s.label)));
+  assert.equal(L.executeRules(L.parseAllocationRules('remove AAA\nremove BBB'), [
+    { slug: 'a', ticker: 'AAA', weight: 50 }, { slug: 'b', ticker: 'BBB', weight: 50 }
+  ]), null);
+});
 
 const CAT = D.catalog();
 t('catalog size >= 12000', () => assert.ok(CAT.length >= 12000, 'size=' + CAT.length));

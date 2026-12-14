@@ -217,7 +217,13 @@ var MOTIFS = {
   goto: 'scooter', untr: 'excavator', asii: 'car', icbp: 'bowl', klbf: 'cross', pgas: 'flame',
   antm: 'mountain', nvda: 'chip', tsm: 'chip', asml: 'chip', bull: 'ship', wins: 'ship', pico: 'ship',
   adhi: 'crane', ptpp: 'crane', wika: 'crane', wege: 'crane', sgro: 'leaf', simp: 'leaf', smar: 'leaf',
-  tkim: 'paper', inkp: 'paper', hexa: 'excavator', auto: 'car', gjtl: 'gear', dow: 'gear'
+  tkim: 'paper', inkp: 'paper', hexa: 'excavator', auto: 'car', gjtl: 'gear', dow: 'gear',
+  aapl: 'phone', msft: 'window', googl: 'globe', meta: 'infinity', amzn: 'bag', tsla: 'bolt',
+  sbux: 'coffee', mcd: 'burger', fast: 'burger', ual: 'plane', luv: 'plane', ba: 'plane',
+  fdx: 'truck', ups: 'truck', xom: 'derrick', cvx: 'derrick', medc: 'derrick', elsa: 'derrick',
+  ko: 'bottle', pep: 'bottle', unvr: 'droplet', roti: 'bread', ultj: 'carton',
+  amrt: 'storefront', midi: 'storefront', hero: 'storefront', pltr: 'rocket',
+  axp: 'shield', aig: 'shield', all: 'shield', trv: 'shield', pfe: 'cross', abt: 'cross', unh: 'cross'
 };
 function drawMotif(kind, W, H, color) {
   var S = 'fill="none" stroke="' + color + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
@@ -266,6 +272,42 @@ function drawMotif(kind, W, H, color) {
   } else if (kind === 'gear') {
     body = '<circle cx="70" cy="42" r="17" ' + S + '/><circle cx="70" cy="42" r="6" ' + S + '/>' +
       '<path d="M70 12 L70 24 M70 60 L70 72 M40 42 L52 42 M88 42 L100 42 M49 21 L57 29 M83 55 L91 63 M91 21 L83 29 M57 55 L49 63" ' + S + '/>';
+  } else if (kind === 'phone') {
+    body = '<rect x="44" y="6" width="52" height="78" rx="9" ' + S + '/><rect x="52" y="16" width="36" height="52" rx="3" ' + S + '/><circle cx="70" cy="76" r="3.5" fill="' + color + '"/>';
+  } else if (kind === 'globe') {
+    body = '<circle cx="70" cy="42" r="30" ' + S + '/><ellipse cx="70" cy="42" rx="13" ry="30" ' + S + '/><path d="M40 42 L100 42 M44 26 L96 26 M44 58 L96 58" ' + S + '/>';
+  } else if (kind === 'bag') {
+    body = '<path d="M34 30 L106 30 L112 78 L28 78 Z" ' + S + '/><path d="M54 30 C54 12 86 12 86 30" ' + S + '/>';
+  } else if (kind === 'coffee') {
+    body = '<path d="M40 28 L100 28 L94 76 L46 76 Z" ' + S + '/><rect x="36" y="20" width="68" height="9" rx="3" ' + S + '/><path d="M58 12 C54 6 62 4 58 -2 M74 12 C70 6 78 4 74 -2" ' + S + '/>';
+  } else if (kind === 'burger') {
+    body = '<path d="M30 38 A40 24 0 0 1 110 38 Z" ' + S + '/><path d="M28 46 C40 52 52 42 64 48 C76 54 88 44 112 48" ' + S + '/><rect x="28" y="54" width="84" height="10" rx="5" ' + S + '/><path d="M32 70 L108 70" ' + S + '/>';
+  } else if (kind === 'plane') {
+    body = '<path d="M14 44 L96 30 L126 22 L118 38 L126 58 L100 52 L38 58 L14 52 Z" ' + S + '/><path d="M40 46 L22 66 L38 66 L52 50" ' + S + '/>';
+  } else if (kind === 'truck') {
+    body = '<rect x="14" y="26" width="66" height="40" rx="3" ' + S + '/><path d="M80 38 L104 38 L122 54 L122 66 L80 66 Z" ' + S + '/><circle cx="36" cy="70" r="9" ' + S + '/><circle cx="98" cy="70" r="9" ' + S + '/>';
+  } else if (kind === 'derrick') {
+    body = '<path d="M48 78 L66 14 L84 78 M54 58 L78 58 M59 36 L73 36 M52 70 L80 70" ' + S + '/><path d="M66 14 L66 6 M58 6 L74 6" ' + S + '/>';
+  } else if (kind === 'bolt') {
+    body = '<polygon points="76,6 44,46 64,46 56,80 98,36 76,36" fill="' + color + '" opacity=".75" stroke="' + color + '" stroke-width="3" stroke-linejoin="round"/>';
+  } else if (kind === 'bottle') {
+    body = '<path d="M60 8 L80 8 L80 30 C92 38 96 48 96 62 L96 76 L44 76 L44 62 C44 48 48 38 60 30 Z" ' + S + '/><rect x="52" y="48" width="36" height="16" ' + S + '/>';
+  } else if (kind === 'droplet') {
+    body = '<path d="M70 8 C84 28 96 42 96 58 A26 22 0 1 1 44 58 C44 42 56 28 70 8 Z" ' + S + '/><path d="M58 56 A8 10 0 0 0 66 68" ' + S + '/>';
+  } else if (kind === 'bread') {
+    body = '<path d="M24 42 C24 24 48 16 70 16 C92 16 116 24 116 42 C116 56 104 62 92 62 L48 62 C36 62 24 56 24 42 Z" ' + S + '/><path d="M48 28 L56 40 M66 24 L74 36 M84 28 L92 40" ' + S + '/>';
+  } else if (kind === 'carton') {
+    body = '<path d="M44 30 L96 30 L104 78 L36 78 Z" ' + S + '/><path d="M44 30 L58 12 L82 12 L96 30 M58 12 L58 30" ' + S + '/>';
+  } else if (kind === 'storefront') {
+    body = '<rect x="24" y="34" width="92" height="44" ' + S + '/><path d="M18 34 L122 34 L112 20 L28 20 Z" ' + S + '/><rect x="58" y="52" width="24" height="26" ' + S + '/><rect x="32" y="46" width="18" height="16" ' + S + '/>';
+  } else if (kind === 'window') {
+    body = '<rect x="32" y="16" width="76" height="56" ' + S + '/><path d="M70 16 L70 72 M32 44 L108 44" ' + S + '/>';
+  } else if (kind === 'infinity') {
+    body = '<path d="M70 42 C46 14 16 26 28 42 C16 58 46 70 70 42 C94 14 124 26 112 42 C124 58 94 70 70 42 Z" ' + S + '/>';
+  } else if (kind === 'shield') {
+    body = '<path d="M70 8 L108 20 L108 46 C108 66 92 78 70 86 C48 78 32 66 32 46 L32 20 Z" ' + S + '/><path d="M54 42 L66 54 L88 30" ' + S + '/>';
+  } else if (kind === 'rocket') {
+    body = '<path d="M70 6 C86 22 90 44 84 62 L56 62 C50 44 54 22 70 6 Z" ' + S + '/><circle cx="70" cy="34" r="8" ' + S + '/><path d="M56 56 L40 74 L54 72 M84 56 L100 74 L86 72 M64 66 L70 82 L76 66" ' + S + '/>';
   }
   return '<g transform="translate(' + (W - 176) + ',28)" opacity=".95" pointer-events="none">' + body + '</g>';
 }

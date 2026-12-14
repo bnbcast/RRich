@@ -127,7 +127,8 @@ const RULE_TEMPLATES = [
   { id: 'lazyglobal', label: 'Lazy global', code: '# One global core\nVOO target 35%\nVXUS target 15%\nRDS target 30%\nRD-EMAS target 10%\nRDPU target 10%\nband 5pp' },
   { id: 'preservation', label: 'Preservation', code: '# Preservation\nRDPU target 35%\nTD target 35%\nFR target 20%\nRD-EMAS target 10%\nband 3pp' },
   { id: 'lockedcore', label: 'Locked core (lock/min/max)', code: '# Keep cash locked, floor equity exposure\nlock RDPU\nVOO target 30%\nmin VOO 20%\nmax QQQ 15%\n"IDX30 ETF" target 25%\nband 5pp' },
-  { id: 'interpreter', label: 'Interpreter tour (preset/add/if)', code: '# Full semantics: load a preset, tweak it\nuse preset balanced-core\nadd RD-EMAS 5%\nif RDPU below 10% then min RDPU 15%\nlock RDPU\nband 5pp' }
+  { id: 'interpreter', label: 'Interpreter tour (preset/add/if)', code: '# Full semantics: load a preset, tweak it\nuse preset balanced-core\nadd RD-EMAS 5%\nif RDPU below 10% then min RDPU 15%\nlock RDPU\nband 5pp' },
+  { id: 'surgery', label: 'Universe surgery (keep/remove/scale/echo)', code: '# Shrink the universe, then rebalance\nuse preset balanced-core\nremove SR\nscale RDS-G by 80%\necho "checkpoint: gold added"\nadd RD-EMAS 5%\nlock RDPU\nband 5pp' }
 ];
 
 export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
@@ -267,6 +268,7 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
       execIdxRef.current = next;
       setExecIdx(next);
       setHoldings(step.weights.map((w) => ({ slug: w.slug, weight: w.weight })));
+      { const stepSet2 = new Set(step.weights.map((w) => w.slug)); setLinks((prev) => prev.filter((l) => stepSet2.has(l.from) && stepSet2.has(l.to))); }
       addLog('▶ ' + step.label);
       if (next >= steps.length - 1) { setExecRunning(false); addLog('✓ Stepped run complete'); toast('Stepped run complete'); }
     }, 800);
@@ -405,7 +407,7 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
       }
     }
     const workTickers = new Set(work.map((w) => w.ticker.toUpperCase()));
-    const referenced = new Set([].concat(Object.keys(parsed.weightsByTicker), Object.keys(parsed.adds || {}), (parsed.conditionals || []).map((c) => c.targetTicker)));
+    const referenced = new Set([].concat(Object.keys(parsed.weightsByTicker), Object.keys(parsed.adds || {}), Object.keys(parsed.scales || {}), (parsed.conditionals || []).map((c) => c.targetTicker), (parsed.conditionals || []).map((c) => c.ticker), (parsed.removes || []).map((r) => r.ticker), parsed.only ? parsed.only.tickers : []));
     const unknownTickers = Array.from(referenced).filter((t) => !workTickers.has(t));
     const allErrors = parsed.errors.concat(presetErrors, unknownTickers.map((t) => ({ line: 0, text: t, reason: t + ' is not in the working portfolio', hint: 'Add it from the Library first, fix the spelling, or use a preset that contains it' })));
     setRulesErrors(allErrors);
@@ -416,10 +418,12 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
     const currentWeightsBySlug = {};
     holdings.forEach((h) => { currentWeightsBySlug[h.slug] = h.weight; });
     const exec = L.executeRules(parsed, work, { currentWeightsBySlug });
+    if (!exec) { toast('Rules would empty the portfolio — keeping current holdings'); addLog('Rules: would empty portfolio, aborted'); return; }
     const lockSet = new Set((parsed.locks || []).map((t) => String(t).toUpperCase()));
     const fixed = exec.weights.map((w) => ({ slug: w.slug, weight: w.weight }));
     if (presetUsed) { setPositions(gridPositions(fixed)); setLinks(chainLinks(fixed)); }
     setHoldings(fixed);
+    { const fixedSet = new Set(fixed.map((h) => h.slug)); setLinks((prev) => prev.filter((l) => fixedSet.has(l.from) && fixedSet.has(l.to))); setPositions((prev) => { const np = {}; fixed.forEach((h) => { np[h.slug] = prev[h.slug] || { x: 40, y: 40 }; }); return np; }); }
     setPresetId(presetUsed && !matched.length && !Object.keys(parsed.adds || {}).length && !parsed.equalize ? presetUsed.id : '');
     setSimYear(0); setPlaying(false);
     toast(presetUsed ? 'Preset loaded via rules: ' + presetUsed.title : 'Rules applied (' + matched.length + ' matched)');
@@ -454,7 +458,7 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
     setBandPp(parsed.bandPp);
     const resolvedUniverse = resolveRulesUniverse(parsed);
     const workTickers = new Set(resolvedUniverse.work.map((w) => w.ticker.toUpperCase()));
-    const referenced = new Set([].concat(Object.keys(parsed.weightsByTicker), Object.keys(parsed.adds || {}), (parsed.conditionals || []).map((c) => c.targetTicker)));
+    const referenced = new Set([].concat(Object.keys(parsed.weightsByTicker), Object.keys(parsed.adds || {}), Object.keys(parsed.scales || {}), (parsed.conditionals || []).map((c) => c.targetTicker), (parsed.conditionals || []).map((c) => c.ticker), (parsed.removes || []).map((r) => r.ticker), parsed.only ? parsed.only.tickers : []));
     const unknownTickers = Array.from(referenced).filter((t) => !workTickers.has(t));
     setRulesErrors(parsed.errors.concat(resolvedUniverse.presetErrors, unknownTickers.map((t) => ({ line: 0, text: t, reason: t + ' is not in the working portfolio', hint: 'Add it from the Library first, or fix the spelling' }))));
     const matched = resolvedUniverse.work.filter((w) => parsed.weightsByTicker[w.ticker.toUpperCase()] != null);
@@ -463,6 +467,7 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
     const currentWeightsBySlug = {};
     holdings.forEach((h) => { currentWeightsBySlug[h.slug] = h.weight; });
     const exec = L.executeRules(parsed, resolvedUniverse.work, { currentWeightsBySlug });
+    if (!exec) { toast('Rules would empty the portfolio'); addLog('Rules: would empty portfolio, aborted'); return null; }
     return { exec, presetUsed: resolvedUniverse.presetUsed, matched };
   }
   function applyExecStep(i) {
@@ -472,6 +477,7 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
     execIdxRef.current = i;
     setExecIdx(i);
     setHoldings(step.weights.map((w) => ({ slug: w.slug, weight: w.weight })));
+    { const stepSet = new Set(step.weights.map((w) => w.slug)); setLinks((prev) => prev.filter((l) => stepSet.has(l.from) && stepSet.has(l.to))); }
     addLog('▶ Step ' + (i + 1) + '/' + steps.length + ': ' + step.label);
     if (i >= steps.length - 1) { setExecRunning(false); addLog('✓ Stepped run complete'); toast('Stepped run complete'); }
   }
@@ -919,6 +925,10 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
                       {parsedPreview.equalize ? <> · <b>equalize</b></> : null}
                       {parsedPreview.adds && Object.keys(parsedPreview.adds).length > 0 && <> · adds {Object.keys(parsedPreview.adds).map((k) => k + '+' + parsedPreview.adds[k] + 'pp').join(', ')}</>}
                       {parsedPreview.conditionals && parsedPreview.conditionals.length > 0 && <> · {parsedPreview.conditionals.length} conditional(s)</>}
+                      {parsedPreview.only ? <> · keep only <b>{parsedPreview.only.tickers.join(', ')}</b></> : null}
+                      {parsedPreview.removes && parsedPreview.removes.length > 0 && <> · remove <b>{parsedPreview.removes.map((r) => r.ticker).join(', ')}</b></>}
+                      {parsedPreview.scales && Object.keys(parsedPreview.scales).length > 0 && <> · scale {Object.keys(parsedPreview.scales).map((k) => k + '×' + parsedPreview.scales[k]).join(', ')}</>}
+                      {parsedPreview.echoes && parsedPreview.echoes.length > 0 && <> · {parsedPreview.echoes.length} echo(s)</>}
                       {previewUnknown.length > 0 && <span className="neg"> · not in portfolio: {previewUnknown.join(', ')}</span>}
                       {parsedPreview.duplicates.length > 0 && <span className="neg"> · duplicate lines: {parsedPreview.duplicates.join(', ')}</span>}
                     </div>
@@ -943,7 +953,7 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
                     {execRunning && <button type="button" className="btn btn-sm" onClick={stopSteppedRun} aria-label="Stop stepped run">■ Stop</button>}
                     {execSteps.length > 0 && <span className="small mono muted" aria-live="polite">Step {Math.max(0, execIdx + 1)}/{execSteps.length}{execSteps[execIdx] ? ': ' + execSteps[execIdx].label : ''}</span>}
                     <button type="button" className="btn btn-sm" onClick={() => { setRulesText(rulesTextFor(holdings, bySlug)); setRulesErrors([]); }}>Regenerate from holdings</button>
-                    <span className="small muted" style={{ alignSelf: 'center' }}>Syntax: <span className="mono">TICKER target 20%</span> · <span className="mono">TICKER: 20%</span> · <span className="mono">"IDX30 ETF" 30%</span> · <span className="mono">band 5pp</span> · <span className="mono">lock TICKER</span> (keep weight) · <span className="mono">min/max TICKER N%</span> · <span className="mono">add TICKER N%</span> · <span className="mono">equalize</span> · <span className="mono">use preset balanced-core</span> · <span className="mono">if TICKER above N% then max TICKER M%</span> · <span className="mono"># comments</span> · comma decimals accepted (12,5%)</span>
+                    <span className="small muted" style={{ alignSelf: 'center' }}>Syntax: <span className="mono">TICKER target 20%</span> · <span className="mono">TICKER: 20%</span> · <span className="mono">"IDX30 ETF" 30%</span> · <span className="mono">band 5pp</span> · <span className="mono">lock TICKER</span> (keep weight) · <span className="mono">min/max TICKER N%</span> · <span className="mono">add TICKER N%</span> · <span className="mono">equalize</span> · <span className="mono">use preset balanced-core</span> · <span className="mono">if TICKER above N% then max TICKER M%</span> · <span className="mono">remove TICKER</span> · <span className="mono">keep only A, B</span> · <span className="mono">scale TICKER by 80%</span> · <span className="mono">echo "note"</span> · <span className="mono"># comments</span> · comma decimals accepted (12,5%)</span>
                   </div>
                 </div>
               )}
