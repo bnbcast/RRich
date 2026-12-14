@@ -139,8 +139,44 @@ t('formatters', () => {
 });
 
 /* ---- catalog integrity ---- */
+t('driftAfterGrowth + rebalance golden (60/40, equities +30%)', () => {
+  const d = L.driftAfterGrowth([
+    { slug: 'eq', weight: 60, growthRate: 0.30 }, { slug: 'bd', weight: 40, growthRate: 0 }
+  ], 100000);
+  approx(d.total, 118000, 1e-6);
+  const eq = d.rows.find((r) => r.slug === 'eq'), bd = d.rows.find((r) => r.slug === 'bd');
+  approx(eq.actual, 66.10169491525424, 1e-9);
+  approx(eq.driftPp, 6.10169491525424, 1e-9);
+  assert.equal(L.rebalanceBandOf(eq.driftPp), 'watch');
+  assert.equal(L.rebalanceBandOf(3), 'in-band');
+  assert.equal(L.rebalanceBandOf(-12), 'action');
+  const reb = L.rebalanceTrades([
+    { slug: 'eq', weight: eq.actual, target: 60 }, { slug: 'bd', weight: bd.actual, target: 40 }
+  ], 118000);
+  const eqTrade = reb.trades.find((x) => x.slug === 'eq');
+  assert.equal(eqTrade.action, 'sell');
+  approx(eqTrade.deltaAmount, -7200, 0.01);
+});
+t('riskContributions sum to 1, concentrated in the risky asset', () => {
+  const rc = L.riskContributions([
+    { slug: 'eq', weight: 50, volatility: 0.20, classKey: 'equityID' },
+    { slug: 'bd', weight: 50, volatility: 0.02, classKey: 'bondGov' }
+  ]);
+  approx(rc.reduce((s, x) => s + x.riskContribution, 0), 1, 1e-9);
+  assert.ok(rc.find((x) => x.slug === 'eq').riskContribution > 0.9, JSON.stringify(rc));
+});
+t('parseAllocationRules + feeAdjustedReturn', () => {
+  const r = L.parseAllocationRules('BBCA target 20%\nVOO 30\n# comment\nband 10pp\nbogus line here');
+  assert.equal(r.weightsByTicker.BBCA, 20);
+  assert.equal(r.weightsByTicker.VOO, 30);
+  assert.equal(r.bandPp, 10);
+  assert.equal(r.errors.length, 1);
+  approx(L.feeAdjustedReturn(0.07, 0.015), (1.07 * 0.985) - 1, 1e-12);
+  approx(L.feeAdjustedReturn(0.01, 0.015), 1.01 * 0.985 - 1, 1e-12);
+});
+
 const CAT = D.catalog();
-t('catalog size >= 500', () => assert.ok(CAT.length >= 500, 'size=' + CAT.length));
+t('catalog size >= 2000', () => assert.ok(CAT.length >= 2000, 'size=' + CAT.length));
 t('catalog slugs unique + well-formed', () => {
   const seen = new Set();
   CAT.forEach((c) => {
@@ -162,9 +198,9 @@ t('every entry has required finance fields', () => {
     assert.ok(Array.isArray(c.specs) && c.specs.length >= 2, c.slug + ' specs');
   });
 });
-t('core count >= 35 and flagship slugs exist', () => {
+t('core count >= 70 and flagship slugs exist', () => {
   const cores = CAT.filter((c) => c.core);
-  assert.ok(cores.length >= 35, 'cores=' + cores.length);
+  assert.ok(cores.length >= 70, 'cores=' + cores.length);
   ['bbca', 'voo', 'indonesia-government-bond', 'money-market-fund', 'sukuk-retail-sr', 'physical-gold-bar', 'bitcoin-btc'].forEach((s) => {
     assert.ok(CAT.some((c) => c.slug === s), 'missing ' + s);
   });

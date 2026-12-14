@@ -32,10 +32,12 @@ npm run build   # production build to dist/
 | File | Role |
 |---|---|
 | `logic.js` | Pure UMD core (`RRichLogic`): calculators, portfolio solver, seeded Monte Carlo. No DOM, no `Math.random`. Node-tested. |
-| `data.js` | Pure UMD core (`RRichData`): ~41 core instrument articles, deterministic parametric variants (gov/corporate bonds, sukuk, deposits, gold) → 500+ catalog entries, 8 model-portfolio presets, stress scenarios, 12 lessons, 8 guided projects. |
-| `src/App.jsx` | React shell: router, Home, Explore, Article, Tools, Learn, About. |
-| `src/Studio.jsx` | Portfolio Studio: palette, allocation sliders, metrics inspector, donut/equity/scatter charts, stress tests, export/share, localStorage. |
-| `src/charts.jsx` | Hand-rolled SVG charts (donut, band, lines, scatter). No chart dependency. |
+| `data.js` | Pure UMD core (`RRichData`): 76 core instrument articles, deterministic parametric variants (gov/corporate bonds, sukuk, deposits, gold, fund share classes) → 2,149 catalog entries, 8 presets, stress scenarios, 12 lessons, 8 guided projects. |
+| `src/App.jsx` | React shell: path router (+hash bridge), Home, virtualized Explore, Article (TOC scroll-spy, mini-sim, seeded art), Tools, Learn (progress + seeded quiz), About. |
+| `src/Studio.jsx` | Canvas Studio: draggable nodes, pin-to-pin correlation wires, pan/zoom, inspector, undo/redo, Run/Step playback, Plot/Log/Rules/Stress docks, import/export/share, autosave. |
+| `src/charts.jsx` | Hand-rolled SVG charts (donut, band with playhead, lines, scatter). No chart dependency. |
+| `src/instrument-art.js` | Deterministic seeded per-instrument SVG artwork (decorative, labelled). |
+| `scripts/` | `gen-path-shells` (shell per slug + section), `generate-sitemap` (core URLs + robots), `check-bundle` (gzip budget gate in build). |
 | `styles.css` | macOS design tokens, dark/light, responsive, coarse-pointer targets, reduced motion. |
 | `test-smoke.js` | Golden values (CAGR/IRR/KPR/retirement), catalog integrity (unique slugs, preset weights = 100, preset slugs exist), solver determinism. |
 

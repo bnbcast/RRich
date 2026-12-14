@@ -64,7 +64,7 @@
     inst({ slug: 'target-retirement-fund', ticker: 'TRF', name: 'Target Retirement Fund', cat: 'Mutual Funds & ETFs', classKey: 'balanced', sector: 'Multi-Asset · Glidepath', market: 'Indonesia/Global variants', currency: 'IDR', risk: 3, expReturn: 0.085, vol: 0.12, summary: 'Auto-glidepath fund that de-risks as the target year approaches.', rationale: 'One-fund automation of the equity→bond shift; check the actual glidepath and fees.', keyRisks: ['Glidepath may not match you', 'Fees', 'Target-date ≠ guarantee'], pros: ['Built-in rebalancing discipline', 'Simple for beginners'], suitableFor: 'Hands-off long-horizon savers.', specs: [['Type', 'Target-date fund'], ['Mechanism', 'Glidepath de-risking'], ['Currency', 'IDR variants exist'], ['Portfolio role', 'All-in-one core']] }),
 
     /* ---- bonds / sukuk archetypes ---- */
-    inst({ slug: 'indonesia-government-bond', ticker: 'FR', name: 'Indonesian Government Bond (FR)', cat: 'Bonds', classKey: 'bondGov', sector: 'Sovereign · IDR', market: 'Secondary (bond market)', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.05, summary: 'Fixed-rate IDR sovereign bond (FR series) paying semiannual coupons; tradable before maturity.', rationale: 'If held to maturity, IDR principal/coupons are sovereign obligations; selling early exposes price risk as yields move.', keyRisks: ['Price falls when yields rise (longer tenor = more)', 'Inflation erodes real return', 'Liquidity/spread on early sale'], pros: ['Sovereign IDR cash flows', 'Tradable secondary market'], suitableFor: 'Hold-to-maturity income builders and bond sleeves.', specs: [['Issuer', 'Republic of Indonesia'], ['Coupon', 'Fixed, semiannual'], ['Tradable', 'Yes (secondary)'], ['Model variants in catalog', '153 tenor×coupon combos']] }),
+    inst({ slug: 'indonesia-government-bond', ticker: 'FR', name: 'Indonesian Government Bond (FR)', cat: 'Bonds', classKey: 'bondGov', sector: 'Sovereign · IDR', market: 'Secondary (bond market)', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.05, summary: 'Fixed-rate IDR sovereign bond (FR series) paying semiannual coupons; tradable before maturity.', rationale: 'If held to maturity, IDR principal/coupons are sovereign obligations; selling early exposes price risk as yields move.', keyRisks: ['Price falls when yields rise (longer tenor = more)', 'Inflation erodes real return', 'Liquidity/spread on early sale'], pros: ['Sovereign IDR cash flows', 'Tradable secondary market'], suitableFor: 'Hold-to-maturity income builders and bond sleeves.', specs: [['Issuer', 'Republic of Indonesia'], ['Coupon', 'Fixed, semiannual'], ['Tradable', 'Yes (secondary)'], ['Model variants in catalog', '765 tenor×coupon combos']] }),
     inst({ slug: 'retail-government-bond', ticker: 'ORI/SR', name: 'Retail Government Bond (ORI/SR)', cat: 'Bonds', classKey: 'bondGov', sector: 'Sovereign · Retail IDR', market: 'Primary retail offering', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.02, summary: 'Fixed-rate retail sovereign bonds sold in small denominations (from Rp1 million typical).', rationale: 'Hold-to-maturity retail income; ORI is generally non-tradable, SR is tradable — check the series.', keyRisks: ['Lock-in if non-tradable series', 'Inflation', 'Series terms vary each offering'], pros: ['Small denominations', 'Sovereign-backed cash flows'], suitableFor: 'Beginner bond buyers with hold-to-maturity horizon.', specs: [['Issuer', 'Republic of Indonesia'], ['Minimum', 'Typically Rp1 million'], ['Coupon', 'Fixed, monthly (retail)'], ['Tradable', 'Depends on series']] }),
     inst({ slug: 'sukuk-retail-sr', ticker: 'SR', name: 'Retail Sukuk — Tradable Fixed (SR)', cat: 'Sukuk', classKey: 'sukuk', sector: 'Sovereign Sukuk · IDR', market: 'Primary retail + secondary', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.025, summary: 'Fixed imbal hasil sukuk backed by state assets (ijara/wakalah structure); tradable on secondary market.', rationale: 'Income from underlying asset returns, not interest; sovereign/APBN backing similar to conventional SBN.', keyRisks: ['Early-sale price risk', 'Inflation', 'Series terms vary'], pros: ['Tradable (exit before maturity)', 'Monthly payments typical'], suitableFor: 'Sharia-compliant retail income with an exit option.', specs: [['Structure', 'Ijara / wakalah (per prospectus)'], ['Return', 'Fixed imbal hasil'], ['Tradable', 'Yes (secondary)'], ['Minimum', 'Typically Rp1 million']] }),
     inst({ slug: 'sukuk-retail-st', ticker: 'ST', name: 'Retail Sukuk — Floating with Floor (ST)', cat: 'Sukuk', classKey: 'sukuk', sector: 'Sovereign Sukuk · IDR', market: 'Primary retail (non-tradable)', currency: 'IDR', risk: 2, expReturn: 0.06, vol: 0.015, summary: 'Floating imbal hasil linked to BI rate with a guaranteed minimum (floor); cannot be traded, with limited early redemption after ~12 months.', rationale: 'Return follows policy rate above the floor; liquidity is intentionally constrained.', keyRisks: ['Non-tradable lock-in', 'Floating reset uncertainty', 'Early-redemption caps apply'], pros: ['Floor protects minimum return', 'Rises with BI rate'], suitableFor: 'Buy-and-hold retail investors who can commit for the tenor.', specs: [['Return', 'Floating + floor'], ['Tradable', 'No (early redemption facility)'], ['Minimum', 'Typically Rp1 million'], ['Structure', 'Wakalah (per prospectus)']] }),
@@ -81,6 +81,48 @@
     inst({ slug: 'ethereum-eth', ticker: 'ETH', name: 'Ethereum', cat: 'Gold, Commodities & Crypto', classKey: 'crypto', sector: 'Crypto · Spot', market: 'Crypto exchanges', currency: 'USD', risk: 5, expReturn: 0.10, vol: 0.75, summary: 'Smart-contract platform asset with staking and DeFi ecosystem exposure.', rationale: 'Same custody/volatility warnings as BTC, plus protocol/smart-contract risk.', keyRisks: ['Extreme volatility', 'Smart-contract/protocol risk', 'Custody loss irreversible'], pros: ['Programmable money ecosystem', 'Staking yield potential (variable)'], suitableFor: 'Explicit speculation only.', specs: [['Custody', 'Exchange or self-custody'], ['Volatility', 'Extreme (illustrative 75%)'], ['Portfolio role', 'Speculative satellite']] })
   ];
 
+  /* ---- Additional curated stocks (concise core articles, sector-templated) ---- */
+  var IDX_EXTRA = [
+    ['BBNI', 'Bank Negara Indonesia', 'Financials · Banks', 3, 0.27, 0.11], ['BBTN', 'Bank Tabungan Negara', 'Financials · Banks', 3, 0.30, 0.11],
+    ['BRIS', 'Bank Syariah Indonesia', 'Financials · Islamic Banks', 3, 0.28, 0.11], ['ISAT', 'Indosat Ooredoo Hutchison', 'Communication Services · Telecom', 3, 0.30, 0.10],
+    ['GGRM', 'Gudang Garam', 'Consumer Staples · Tobacco', 3, 0.32, 0.09], ['HMSP', 'HM Sampoerna', 'Consumer Staples · Tobacco', 3, 0.28, 0.09],
+    ['INDF', 'Indofood Sukses Makmur', 'Consumer Staples · Food', 2, 0.22, 0.09], ['SMGR', 'Semen Indonesia', 'Industrials · Cement', 3, 0.30, 0.09],
+    ['ADRO', 'Alamtri Resources (Adaro)', 'Energy · Coal Mining', 4, 0.38, 0.10], ['PTBA', 'Bukit Asam', 'Energy · Coal Mining', 3, 0.32, 0.10],
+    ['INCO', 'Vale Indonesia', 'Materials · Nickel Mining', 4, 0.35, 0.10], ['MDKA', 'Merdeka Copper Gold', 'Materials · Mining', 4, 0.38, 0.10],
+    ['AMMN', 'Amman Mineral Internasional', 'Materials · Copper/Gold Mining', 5, 0.45, 0.10], ['PWON', 'Pakuwon Jati', 'Real Estate · Property', 3, 0.30, 0.09],
+    ['SMRA', 'Summarecon Agung', 'Real Estate · Property', 4, 0.35, 0.09], ['JSMR', 'Jasa Marga', 'Industrials · Toll Roads', 3, 0.25, 0.09],
+    ['TBIG', 'Tower Bersama Infrastructure', 'Communication Services · Telecom Towers', 3, 0.25, 0.09], ['TOWR', 'Sarana Menara Nusantara', 'Communication Services · Telecom Towers', 3, 0.25, 0.09],
+    ['BRPT', 'Barito Pacific', 'Industrials · Conglomerate', 5, 0.50, 0.10], ['AUTO', 'Astra Otoparts', 'Industrials · Auto Parts', 3, 0.30, 0.10],
+    ['CPIN', 'Charoen Pokphand Indonesia', 'Consumer Staples · Poultry/Feed', 3, 0.30, 0.10]
+  ];
+  var US_EXTRA = [
+    ['AMZN', 'Amazon.com', 'Consumer Discretionary · E-commerce/Cloud', 3, 0.28, 0.10], ['GOOGL', 'Alphabet', 'Technology · Search/Cloud', 3, 0.26, 0.10],
+    ['META', 'Meta Platforms', 'Technology · Social Media', 4, 0.32, 0.10], ['TSLA', 'Tesla', 'Consumer Discretionary · EVs', 5, 0.55, 0.10],
+    ['AVGO', 'Broadcom', 'Technology · Semiconductors', 4, 0.35, 0.11], ['AMD', 'Advanced Micro Devices', 'Technology · Semiconductors', 4, 0.42, 0.11],
+    ['NFLX', 'Netflix', 'Communication Services · Streaming', 3, 0.28, 0.10], ['COST', 'Costco', 'Consumer Staples · Warehouse Retail', 2, 0.18, 0.09],
+    ['WMT', 'Walmart', 'Consumer Staples · Retail', 2, 0.17, 0.09], ['V', 'Visa', 'Financials · Payments', 2, 0.18, 0.10],
+    ['MA', 'Mastercard', 'Financials · Payments', 2, 0.18, 0.10], ['UNH', 'UnitedHealth Group', 'Healthcare · Managed Care', 3, 0.24, 0.10],
+    ['LLY', 'Eli Lilly', 'Healthcare · Pharmaceuticals', 3, 0.26, 0.10], ['HD', 'Home Depot', 'Consumer Discretionary · Home Retail', 3, 0.24, 0.09]
+  ];
+  function pushExtraStock(row, market, currency, classKey) {
+    var tk = row[0], nm = row[1], sector = row[2];
+    var isFin = sector.indexOf('Financials') === 0;
+    CORE.push(inst({
+      slug: tk.toLowerCase(), ticker: tk, name: nm, cat: 'Stocks', classKey: classKey, sector: sector,
+      market: market, currency: currency, risk: row[3], expReturn: row[5], vol: row[4],
+      summary: nm + ' (' + tk + ') — ' + sector + ' company listed on ' + market + '. Illustrative long-run assumptions; single-stock risk applies in full.',
+      rationale: isFin
+        ? 'Bank/payment economics tied to credit and transaction volumes; earnings swing with the financial cycle.'
+        : 'Sector-cycle exposure drives earnings dispersion; position sizing — not name familiarity — controls single-stock risk.',
+      keyRisks: ['Single-name concentration', 'Sector cycle swings', 'Earnings disappointment'].concat(currency === 'USD' ? ['USD/IDR moves for IDR-based investors'] : []),
+      pros: ['Direct ownership of a listed company', currency === 'IDR' ? 'IDR-denominated, no FX layer' : 'Global large-cap exposure'],
+      suitableFor: 'Single-stock sleeves only with deliberate sizing; prefer diversified funds for core exposure.',
+      specs: [['Sector', sector], ['Market', market], ['Currency', currency], ['Article type', 'Concise core article']]
+    }));
+  }
+  IDX_EXTRA.forEach(function (r) { pushExtraStock(r, 'IDX', 'IDR', 'equityID'); });
+  US_EXTRA.forEach(function (r) { pushExtraStock(r, 'Nasdaq/NYSE', 'USD', 'equityUS'); });
+
   function cloneVariant(family, slug, name, patch, deltaSpecs) {
     var v = {};
     Object.keys(family).forEach(function (k) { v[k] = family[k]; });
@@ -92,6 +134,9 @@
     v.familySlug = family.slug;
     v.specs = (family.specs || []).concat(deltaSpecs || []);
     v.isModelVariant = true;
+    var hm;
+    if ((hm = slug.match(/^deposit-(\d+)m-/))) v.horizon = +hm[1] >= 12 ? '1y+ (match the date)' : hm[1] + ' months';
+    else if ((hm = slug.match(/^(?:gov-bond|corp-bond-[a-z]+|retail-bond|sukuk-(?:sr|st))-(\d+)y-/))) v.horizon = hm[1] + '-year tenor';
     return v;
   }
   function bySlugOf(list, slug) {
@@ -110,11 +155,11 @@
     var td = bySlugOf(CORE, 'term-deposit');
     var gold = bySlugOf(CORE, 'physical-gold-bar');
 
-    /* Government bonds (model): tenor x coupon grid */
-    var govTenors = [1, 2, 3, 5, 7, 10, 15, 20, 30], ci, ti;
+    /* Government bonds (model): tenor x coupon grid (1/8% coupon steps, like real series) */
+    var govTenors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30], ci, ti;
     for (ti = 0; ti < govTenors.length; ti++) {
-      for (ci = 0; ci <= 16; ci++) {
-        var cpn = 0.04 + ci * 0.0025, tn = govTenors[ti];
+      for (ci = 0; ci <= 44; ci++) {
+        var cpn = 0.035 + ci * 0.00125, tn = govTenors[ti];
         var cnum = Math.round(cpn * 10000);
         out.push(cloneVariant(fr, 'gov-bond-' + tn + 'y-' + cnum, 'Government Bond (model) — ' + tn + 'Y · ' + pctStr(cpn) + ' coupon',
           { expReturn: Math.min(0.095, cpn), vol: Math.min(0.12, 0.012 + tn * 0.004), risk: tn >= 10 ? 3 : 2, summary: 'Model FR-style sovereign bond variant: ' + tn + '-year tenor, ' + pctStr(cpn) + ' fixed coupon (semiannual). Parametric illustration — not a specific traded series.' },
@@ -124,11 +169,11 @@
     /* Corporate bonds (model): rating x tenor x coupon scenario */
     var ratings = [
       { r: 'AAA', adj: 0.008, risk: 2, volBase: 0.030 }, { r: 'AA', adj: 0.014, risk: 2, volBase: 0.040 },
-      { r: 'A', adj: 0.022, risk: 3, volBase: 0.050 }, { r: 'BBB', adj: 0.032, risk: 3, volBase: 0.065 },
+      { r: 'A', adj: 0.022, risk: 3, volBase: 0.050 }, { r: 'BBB+', adj: 0.027, risk: 3, volBase: 0.058 }, { r: 'BBB', adj: 0.032, risk: 3, volBase: 0.065 },
       { r: 'BB', adj: 0.050, risk: 4, volBase: 0.090 }, { r: 'B', adj: 0.070, risk: 5, volBase: 0.120 },
       { r: 'CCC', adj: 0.100, risk: 5, volBase: 0.160 }
     ];
-    var corpTenors = [1, 2, 3, 5, 7, 10, 15], scen = [-0.005, 0, 0.005];
+    var corpTenors = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20], scen = [-0.010, -0.005, 0, 0.005, 0.010];
     ratings.forEach(function (g) {
       corpTenors.forEach(function (tn2) {
         scen.forEach(function (s, si) {
@@ -136,16 +181,16 @@
           base = Math.round(base * 400) / 400;
           var cn = Math.round(base * 10000);
           var grade = g.r === 'BBB' ? ' — lowest investment grade, near speculative threshold' : (g.r === 'BB' || g.r === 'B' || g.r === 'CCC' ? ' — below investment grade / speculative' : '');
-          out.push(cloneVariant(corp, 'corp-bond-' + g.r.toLowerCase() + '-' + tn2 + 'y-' + cn, 'Corporate Bond (model) — ' + g.r + ' · ' + tn2 + 'Y · ' + pctStr(base),
+          out.push(cloneVariant(corp, 'corp-bond-' + g.r.toLowerCase().replace('+', 'p') + '-' + tn2 + 'y-' + cn, 'Corporate Bond (model) — ' + g.r + ' · ' + tn2 + 'Y · ' + pctStr(base),
             { expReturn: base, vol: Math.min(0.22, g.volBase + tn2 * 0.004), risk: g.risk, summary: 'Model corporate bond variant rated ' + g.r + grade + ', ' + tn2 + '-year tenor, ' + pctStr(base) + ' coupon. Parametric illustration — credit risk is the lesson, not a recommendation.' },
             [['Rating (model)', g.r], ['Tenor', tn2 + ' years'], ['Coupon (model)', pctStr(base)], ['Variant type', 'Model — read the real prospectus first']]));
         });
       });
     });
     /* Retail government bonds (model) */
-    [2, 3, 5].forEach(function (tn3) {
-      for (var rc = 0; rc <= 8; rc++) {
-        var rcpn = 0.05 + rc * 0.0025, rn = Math.round(rcpn * 10000);
+    [2, 3, 4, 5, 7, 10].forEach(function (tn3) {
+      for (var rc = 0; rc <= 24; rc++) {
+        var rcpn = 0.045 + rc * 0.00125, rn = Math.round(rcpn * 10000);
         out.push(cloneVariant(retail, 'retail-bond-' + tn3 + 'y-' + rn, 'Retail Bond (model) — ' + tn3 + 'Y · ' + pctStr(rcpn),
           { expReturn: rcpn, vol: 0.015, risk: 2, summary: 'Model retail sovereign bond: ' + tn3 + '-year tenor, ' + pctStr(rcpn) + ' fixed coupon. Series terms (tradability, minimum) vary per offering.' },
           [['Tenor', tn3 + ' years'], ['Coupon (model)', pctStr(rcpn)], ['Minimum (typical)', 'Rp1 million']]));
@@ -153,8 +198,8 @@
     });
     /* Sukuk SR/ST (model) */
     [{ fam: sr, code: 'sr', label: 'Sukuk SR (model)', vol: 0.025, desc: 'Fixed imbal hasil, tradable' }, { fam: st, code: 'st', label: 'Sukuk ST (model)', vol: 0.010, desc: 'Floating with floor, non-tradable' }].forEach(function (cfg) {
-      [2, 3, 5].forEach(function (tn4) {
-        [-0.010, -0.005, 0, 0.005, 0.010].forEach(function (off) {
+      [1, 2, 3, 4, 5, 7, 10].forEach(function (tn4) {
+        [-0.010, -0.0075, -0.005, -0.0025, 0, 0.0025, 0.005, 0.0075, 0.010].forEach(function (off) {
           var rate = Math.round((0.06 + tn4 * 0.0008 + off) * 20000) / 20000, rn2 = Math.round(rate * 10000);
           out.push(cloneVariant(cfg.fam, 'sukuk-' + cfg.code + '-' + tn4 + 'y-' + rn2, cfg.label + ' — ' + tn4 + 'Y · ' + pctStr(rate),
             { expReturn: rate, vol: cfg.vol, risk: 2, summary: 'Model retail sukuk variant: ' + cfg.desc + ', ' + tn4 + '-year tenor, ' + pctStr(rate) + ' imbal hasil. Check the live series prospectus.' },
@@ -163,9 +208,9 @@
       });
     });
     /* Term deposits (model): tenor x tier x rate scenario */
-    var depBase = { 1: 0.0475, 3: 0.05, 6: 0.0525, 12: 0.055, 24: 0.0575 };
+    var depBase = { 1: 0.0475, 3: 0.05, 6: 0.0525, 9: 0.0538, 12: 0.055, 18: 0.0563, 24: 0.0575, 36: 0.0588, 48: 0.06, 60: 0.0613 };
     var tiers = [{ t: 'large-bank', label: 'Large Bank', adj: 0 }, { t: 'private-bank', label: 'Private National Bank', adj: 0.0025 }, { t: 'bpr', label: 'BPR (Rural Bank)', adj: 0.0075 }];
-    var rateOffs = [-0.0075, -0.0025, 0, 0.0025, 0.0075];
+    var rateOffs = [-0.010, -0.0075, -0.005, -0.0025, 0, 0.0025, 0.005, 0.0075, 0.010];
     Object.keys(depBase).forEach(function (mKey) {
       var monthsNum = parseInt(mKey, 10);
       tiers.forEach(function (tier) {
@@ -177,15 +222,38 @@
         });
       });
     });
-    /* Gold bars (model): size x form x purity */
-    var sizes = [0.5, 1, 2.5, 5, 10, 20, 50, 100];
+    /* Gold bars (model): size x form x purity x premium tier */
+    var sizes = [0.25, 0.5, 1, 2.5, 5, 10, 20, 25, 50, 100, 250, 500, 1000];
+    var premTiers = [{ t: 'standard', label: 'Standard Premium' }, { t: 'premium', label: 'Premium' }, { t: 'collector', label: 'Collector' }];
     sizes.forEach(function (sz) {
       ['bar', 'coin'].forEach(function (form) {
         ['999.9', '999', '916'].forEach(function (purity) {
-          var szTag = String(sz).replace('.', 'p');
-          out.push(cloneVariant(gold, 'gold-' + form + '-' + szTag + 'g-' + purity.replace('.', 'p'), 'Gold ' + (form === 'bar' ? 'Bar' : 'Coin') + ' (model) — ' + sz + 'g · ' + purity,
-            { expReturn: 0.07, vol: 0.15, risk: 3, summary: 'Model physical gold variant: ' + sz + ' g ' + form + ', purity ' + purity + '. Smaller sizes carry much higher premium per gram and wider buyback spreads in reality.' },
-            [['Size', sz + ' g'], ['Form', form === 'bar' ? 'Bar' : 'Coin'], ['Purity (model)', purity]]));
+          premTiers.forEach(function (prem) {
+            var szTag = String(sz).replace('.', 'p');
+            out.push(cloneVariant(gold, 'gold-' + form + '-' + szTag + 'g-' + purity.replace('.', 'p') + '-' + prem.t, 'Gold ' + (form === 'bar' ? 'Bar' : 'Coin') + ' (model) — ' + sz + 'g · ' + purity + ' · ' + prem.label,
+              { expReturn: 0.07, vol: 0.15, risk: 3, summary: 'Model physical gold variant: ' + sz + ' g ' + form + ', purity ' + purity + ', ' + prem.label.toLowerCase() + ' tier. Smaller sizes carry much higher premium per gram and wider buyback spreads in reality.' },
+              [['Size', sz + ' g'], ['Form', form === 'bar' ? 'Bar' : 'Coin'], ['Purity (model)', purity], ['Premium tier (model)', prem.label]]));
+          });
+        });
+      });
+    });
+    /* Fund share-class / minimum-ticket variants (model) */
+    var fundFams = [
+      { slug: 'money-market-fund', code: 'rdpu' }, { slug: 'id-bond-fund', code: 'rdpt' },
+      { slug: 'id-stock-index-fund', code: 'rds' }, { slug: 'global-stock-fund', code: 'rds-g' },
+      { slug: 'gold-fund', code: 'rd-emas' }, { slug: 'dividend-equity-fund', code: 'rds-div' }
+    ];
+    var shareClasses = [{ t: 'acc', label: 'Accumulating' }, { t: 'dist', label: 'Distributing' }];
+    var minTickets = [{ t: '10rb', label: 'Rp10rb' }, { t: '100rb', label: 'Rp100rb' }, { t: '1jt', label: 'Rp1jt' }, { t: '10jt', label: 'Rp10jt' }];
+    fundFams.forEach(function (ff) {
+      var fam = bySlugOf(CORE, ff.slug);
+      if (!fam) return;
+      shareClasses.forEach(function (sc) {
+        minTickets.forEach(function (mt) {
+          var feeAdj = sc.t === 'dist' ? -0.001 : 0;
+          out.push(cloneVariant(fam, 'fund-' + ff.code + '-' + sc.t + '-' + mt.t, fam.ticker + ' ' + sc.label + ' · min ' + mt.label + ' (model)',
+            { expReturn: Math.max(0.005, fam.expReturn + feeAdj), summary: 'Model share-class variant of ' + fam.name + ': ' + sc.label.toLowerCase() + ' class, ' + mt.label + ' minimum ticket. Real funds differ by prospectus — fees, distribution policy, and settlement vary; check the factsheet.' },
+            [['Share class (model)', sc.label], ['Minimum ticket (model)', mt.label], ['Variant type', 'Model — check the fund factsheet']]));
         });
       });
     });

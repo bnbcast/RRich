@@ -312,22 +312,32 @@
     if (classKey === 'gold') return 'gold';
     if (classKey === 'commodity') return 'commodity';
     if (classKey === 'crypto') return 'crypto';
+    if (classKey === 'balanced') return 'balanced';
     return 'other';
   }
   var GROUP_CORR = {
-    equity:  { equity: 0.85, bond: 0.20, sukuk: 0.25, money: 0.00, gold: 0.10, commodity: 0.25, crypto: 0.55, other: 0.30 },
-    bond:    { equity: 0.20, bond: 0.90, sukuk: 0.70, money: 0.40, gold: -0.10, commodity: 0.10, crypto: 0.10, other: 0.30 },
-    sukuk:   { equity: 0.25, bond: 0.70, sukuk: 0.90, money: 0.45, gold: -0.05, commodity: 0.10, crypto: 0.10, other: 0.30 },
-    money:   { equity: 0.00, bond: 0.40, sukuk: 0.45, money: 0.80, gold: 0.05, commodity: 0.00, crypto: 0.00, other: 0.10 },
+    equity:  { equity: 0.85, bond: 0.15, sukuk: 0.20, money: 0.00, gold: 0.10, commodity: 0.25, crypto: 0.45, other: 0.30, balanced: 0.65 },
+    bond:    { equity: 0.15, bond: 0.90, sukuk: 0.82, money: 0.15, gold: -0.10, commodity: 0.10, crypto: 0.10, other: 0.30, balanced: 0.35 },
+    sukuk:   { equity: 0.20, bond: 0.82, sukuk: 0.90, money: 0.15, gold: -0.05, commodity: 0.10, crypto: 0.10, other: 0.30, balanced: 0.35 },
+    money:   { equity: 0.00, bond: 0.15, sukuk: 0.15, money: 0.80, gold: 0.05, commodity: 0.00, crypto: 0.00, other: 0.10, balanced: 0.10 },
     gold:    { equity: 0.10, bond: -0.10, sukuk: -0.05, money: 0.05, gold: 0.95, commodity: 0.45, crypto: 0.20, other: 0.10 },
     commodity:{ equity: 0.25, bond: 0.10, sukuk: 0.10, money: 0.00, gold: 0.45, commodity: 0.95, crypto: 0.30, other: 0.20 },
-    crypto:  { equity: 0.55, bond: 0.10, sukuk: 0.10, money: 0.00, gold: 0.20, commodity: 0.30, crypto: 0.95, other: 0.30 },
-    other:   { equity: 0.30, bond: 0.30, sukuk: 0.30, money: 0.10, gold: 0.10, commodity: 0.20, crypto: 0.30, other: 0.80 }
+    crypto:  { equity: 0.45, bond: 0.10, sukuk: 0.10, money: 0.00, gold: 0.20, commodity: 0.30, crypto: 0.95, other: 0.30, balanced: 0.40 },
+    balanced:{ equity: 0.65, bond: 0.35, sukuk: 0.35, money: 0.10, gold: 0.10, commodity: 0.20, crypto: 0.40, other: 0.30, balanced: 0.90 },
+    other:   { equity: 0.30, bond: 0.30, sukuk: 0.30, money: 0.10, gold: 0.10, commodity: 0.20, crypto: 0.30, other: 0.80, balanced: 0.30 }
   };
   function defaultCorrelation(classA, classB, slugA, slugB) {
     if (slugA && slugB && slugA === slugB) return 1;
     var ga = groupOf(classA), gb = groupOf(classB);
-    if (classA && classA === classB) return 0.80;
+    if (classA && classA === classB) {
+      var diag = GROUP_CORR[ga];
+      return diag && isNum(diag[ga]) ? diag[ga] : 0.80;
+    }
+    // Cross-market / cross-subclass pairs are less correlated than the group diagonal:
+    // IDX-vs-US equity ~0.6 (not 0.85), sovereign-vs-corporate bonds ~0.72 (not 0.90).
+    if (ga === 'equity' && gb === 'equity') return 0.60;
+    if (ga === 'bond' && gb === 'bond') return 0.72;
+    if (ga === 'money' && gb === 'money') return 0.25;
     var row = GROUP_CORR[ga];
     return row && isNum(row[gb]) ? row[gb] : 0.25;
   }
@@ -428,6 +438,101 @@
     return band ? band.median : null;
   }
 
+  /* ---------- risk contributions, drift, rebalancing, rules ---------- */
+  function _normalizedActive(holdings) {
+    if (!Array.isArray(holdings)) return null;
+    var active = [], i;
+    for (i = 0; i < holdings.length; i++) {
+      var h = holdings[i];
+      if (isNum(h.weight) && h.weight > 0 && isNum(h.volatility) && h.volatility >= 0) active.push(h);
+    }
+    if (!active.length) return null;
+    var sum = 0;
+    active.forEach(function (h) { sum += h.weight; });
+    return active.map(function (h) { return { h: h, w: h.weight / sum }; });
+  }
+  function riskContributions(holdings, opts) {
+    opts = opts || {};
+    var norm = _normalizedActive(holdings);
+    if (!norm) return null;
+    var n = norm.length, cov = [], i, j;
+    for (i = 0; i < n; i++) {
+      cov.push([]);
+      for (j = 0; j < n; j++) {
+        var a = norm[i].h, b = norm[j].h;
+        var rho = opts.corrFor ? opts.corrFor(a, b) : defaultCorrelation(a.classKey, b.classKey, a.slug, b.slug);
+        cov[i].push(clamp(rho, -1, 1) * a.volatility * b.volatility);
+      }
+    }
+    var variance = 0, marginal = [];
+    for (i = 0; i < n; i++) {
+      var s = 0;
+      for (j = 0; j < n; j++) s += cov[i][j] * norm[j].w;
+      marginal.push(s);
+      variance += norm[i].w * s;
+    }
+    if (!(variance > 0)) return norm.map(function (x) { return { slug: x.h.slug, weight: x.w, riskContribution: 0 }; });
+    return norm.map(function (x, idx) {
+      return { slug: x.h.slug, weight: x.w, riskContribution: x.w * marginal[idx] / variance };
+    });
+  }
+  function driftAfterGrowth(rows, totalAmount) {
+    if (!Array.isArray(rows) || !rows.length || !isNum(totalAmount) || totalAmount <= 0) return null;
+    var sumW = 0;
+    rows.forEach(function (r) { if (isNum(r.weight) && r.weight > 0 && isNum(r.growthRate)) sumW += r.weight; });
+    if (!(sumW > 0)) return null;
+    var grown = rows.map(function (r) {
+      var startVal = totalAmount * r.weight / sumW;
+      return { slug: r.slug, target: r.weight / sumW * 100, startValue: startVal, value: startVal * (1 + r.growthRate) };
+    });
+    var total = grown.reduce(function (s, x) { return s + x.value; }, 0);
+    grown.forEach(function (x) {
+      x.actual = total ? x.value / total * 100 : 0;
+      x.driftPp = x.actual - x.target;
+    });
+    return { total: total, rows: grown };
+  }
+  function rebalanceBandOf(driftPp) {
+    var a = Math.abs(driftPp);
+    if (a > 10) return 'action';
+    if (a > 5) return 'watch';
+    return 'in-band';
+  }
+  function rebalanceTrades(rows, totalAmount) {
+    if (!Array.isArray(rows) || !rows.length || !isNum(totalAmount) || totalAmount <= 0) return null;
+    var trades = [], turnover = 0;
+    rows.forEach(function (r) {
+      if (!isNum(r.weight) || !isNum(r.target)) return;
+      var curVal = totalAmount * r.weight / 100, tgtVal = totalAmount * r.target / 100, delta = tgtVal - curVal;
+      turnover += Math.abs(delta);
+      trades.push({
+        slug: r.slug, currentPct: r.weight, targetPct: r.target, deltaPct: r.target - r.weight,
+        deltaAmount: delta, action: delta > 0.5 ? 'buy' : (delta < -0.5 ? 'sell' : 'hold')
+      });
+    });
+    if (!trades.length) return null;
+    return { trades: trades, turnover: turnover / 2 };
+  }
+  function parseAllocationRules(text) {
+    if (typeof text !== 'string') return null;
+    var weights = {}, bandPp = 5, errors = [], lines = text.split(/\r?\n/);
+    lines.forEach(function (raw) {
+      var line = raw.trim();
+      if (!line || line[0] === '#') return;
+      var mBand = line.match(/^band\s+(\d+(?:\.\d+)?)\s*(?:pp|%)?$/i);
+      if (mBand) { bandPp = parseFloat(mBand[1]); return; }
+      var m = line.match(/^([A-Za-z0-9.\-]{1,12})\s+(?:target\s+)?(\d+(?:\.\d+)?)\s*%?$/);
+      if (m) { weights[m[1].toUpperCase()] = parseFloat(m[2]); return; }
+      errors.push(line);
+    });
+    return { weightsByTicker: weights, bandPp: bandPp, errors: errors };
+  }
+  function feeAdjustedReturn(grossReturn, annualFee) {
+    if (!isNum(grossReturn) || !isNum(annualFee)) return null;
+    // Multiplicative fee drag: (1+g)(1-f) - 1 (not g - f).
+    return (1 + grossReturn) * (1 - annualFee) - 1;
+  }
+
   return {
     clamp: clamp, isNum: isNum, approx: approx,
     mulberry32: mulberry32, hashSeed: hashSeed, gaussian: gaussian,
@@ -442,6 +547,9 @@
     maxDrawdown: maxDrawdown, sharpeFromReturns: sharpeFromReturns,
     groupOf: groupOf, defaultCorrelation: defaultCorrelation,
     portfolioStats: portfolioStats, stressImpact: stressImpact,
-    monteCarloBand: monteCarloBand, growthOf100: growthOf100, quantile: quantile
+    monteCarloBand: monteCarloBand, growthOf100: growthOf100, quantile: quantile,
+    riskContributions: riskContributions, driftAfterGrowth: driftAfterGrowth,
+    rebalanceBandOf: rebalanceBandOf, rebalanceTrades: rebalanceTrades,
+    parseAllocationRules: parseAllocationRules, feeAdjustedReturn: feeAdjustedReturn
   };
 });

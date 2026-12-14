@@ -6,7 +6,7 @@
   "description": "RRich — Finance encyclopedia and portfolio simulator (React + Vite)",
   "scripts": {
     "dev": "node node_modules/vite/bin/vite.js",
-    "build": "node node_modules/vite/bin/vite.js build",
+    "build": "node node_modules/vite/bin/vite.js build && node scripts/gen-path-shells.mjs && node scripts/generate-sitemap.mjs && node scripts/check-bundle.mjs",
     "preview": "node node_modules/vite/bin/vite.js preview",
     "test": "node test-smoke.js"
   },

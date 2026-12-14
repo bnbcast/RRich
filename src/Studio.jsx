@@ -1,43 +1,105 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Donut, BandChart, Scatter, colorFor } from './charts.jsx';
 
 const L = window.RRichLogic;
 const D = window.RRichData;
 const MAX_HOLDINGS = 8;
-const LS_KEY = 'rrich:portfolio:v1';
+const LS_KEY = 'rrich:studio:v2';
+const LS_V1 = 'rrich:portfolio:v1';
+const NODE_W = 232, NODE_H = 108, VIEW_W = 940, VIEW_H = 540;
 
 function normalize(list) {
   const sum = list.reduce((s, h) => s + (h.weight > 0 ? h.weight : 0), 0);
   if (sum <= 0) return list.map((h, i) => ({ ...h, weight: i === 0 ? 100 : 0 }));
   return list.map((h) => ({ ...h, weight: h.weight / sum * 100 }));
 }
-function fromPreset(id) {
-  const p = D.PRESETS.find((x) => x.id === id) || D.PRESETS[2];
-  return { holdings: normalize(p.holdings.map((h) => ({ slug: h.slug, weight: h.weight }))), presetId: p.id };
+function gridPositions(holdings) {
+  const pos = {};
+  holdings.forEach((h, i) => {
+    pos[h.slug] = { x: 34 + (i % 3) * 298, y: 36 + Math.floor(i / 3) * 162 };
+  });
+  return pos;
 }
-function initialHoldings(query, bySlug) {
-  if (query && query.p) {
+function chainLinks(holdings) {
+  const links = [];
+  for (let i = 0; i + 1 < holdings.length; i++) {
+    links.push({ id: 'auto-' + holdings[i].slug + '-' + holdings[i + 1].slug, from: holdings[i].slug, to: holdings[i + 1].slug });
+  }
+  return links;
+}
+function rulesTextFor(holdings, bySlug) {
+  return holdings.map((h) => {
+    const inst = bySlug.get(h.slug);
+    return '# ' + (inst ? inst.name : h.slug) + '\n' + (inst ? inst.ticker : h.slug.toUpperCase()) + ' target ' + Math.round(h.weight) + '%';
+  }).join('\n') + '\nband 5pp';
+}
+function fromPreset(id, bySlug) {
+  const p = D.PRESETS.find((x) => x.id === id) || D.PRESETS[2];
+  const holdings = normalize(p.holdings.map((h) => ({ slug: h.slug, weight: h.weight })));
+  return { holdings, links: chainLinks(holdings), positions: gridPositions(holdings), presetId: p.id };
+}
+function validHoldings(list, bySlug) {
+  return Array.isArray(list) && list.length > 0 && list.every((h) => h && bySlug.get(h.slug) && isFinite(h.weight));
+}
+function sanitizePositions(posObj, holdings, fallback) {
+  const out = { ...(fallback || gridPositions(holdings)) };
+  if (!posObj || typeof posObj !== 'object') return out;
+  holdings.forEach((h) => {
+    const p = posObj[h.slug];
+    if (p && isFinite(p.x) && isFinite(p.y)) {
+      out[h.slug] = {
+        x: Math.max(6, Math.min(VIEW_W - NODE_W - 6, +p.x)),
+        y: Math.max(6, Math.min(VIEW_H - NODE_H - 6, +p.y))
+      };
+    }
+  });
+  return out;
+}
+function initialState(query, bySlug) {
+  const q = query || {};
+  if (q.p) {
     try {
-      const parsed = JSON.parse(decodeURIComponent(escape(atob(query.p))));
-      if (Array.isArray(parsed) && parsed.length && parsed.every((h) => h && bySlug.get(h.slug) && isFinite(h.weight))) {
-        return { holdings: normalize(parsed.slice(0, MAX_HOLDINGS).map((h) => ({ slug: h.slug, weight: Math.max(0, +h.weight) }))), presetId: '' };
+      const parsed = JSON.parse(decodeURIComponent(escape(atob(q.p))));
+      const hs = parsed.holdings || parsed;
+      if (validHoldings(hs, bySlug)) {
+        const holdings = normalize(hs.slice(0, MAX_HOLDINGS).map((h) => ({ slug: h.slug, weight: Math.max(0, +h.weight) })));
+        const links = Array.isArray(parsed.links) ? parsed.links.filter((l) => bySlug.get(l.from) && bySlug.get(l.to)) : chainLinks(holdings);
+        const positions = sanitizePositions(parsed.positions, holdings);
+        return { holdings, links, positions, presetId: '' };
       }
     } catch (e) { /* fall through */ }
   }
-  if (query && query.preset) return fromPreset(query.preset);
-  if (query && query.add && bySlug.get(query.add)) {
-    return { holdings: [{ slug: query.add, weight: 100 }], presetId: '' };
+  if (q.preset) return fromPreset(q.preset, bySlug);
+  if (q.add && bySlug.get(q.add)) {
+    const holdings = [{ slug: q.add, weight: 100 }];
+    return { holdings, links: [], positions: { [q.add]: { x: 340, y: 200 } }, presetId: '' };
   }
   try {
     const raw = localStorage.getItem(LS_KEY);
     if (raw) {
-      const saved = JSON.parse(raw);
-      if (Array.isArray(saved.holdings) && saved.holdings.length && saved.holdings.every((h) => bySlug.get(h.slug))) {
-        return { holdings: normalize(saved.holdings.slice(0, MAX_HOLDINGS)), presetId: saved.presetId || '' };
+      const s = JSON.parse(raw);
+      if (validHoldings(s.holdings, bySlug)) {
+        const holdings = normalize(s.holdings.slice(0, MAX_HOLDINGS));
+        return {
+          holdings,
+          links: Array.isArray(s.links) ? s.links.filter((l) => l && bySlug.get(l.from) && bySlug.get(l.to)) : chainLinks(holdings),
+          positions: sanitizePositions(s.positions, holdings),
+          presetId: s.presetId || '',
+          rulesText: typeof s.rulesText === 'string' && s.rulesText.length <= 20000 ? s.rulesText : null,
+          bandPp: isFinite(s.bandPp) ? Math.max(0, Math.min(25, +s.bandPp)) : 5
+        };
+      }
+    }
+    const v1 = localStorage.getItem(LS_V1);
+    if (v1) {
+      const s1 = JSON.parse(v1);
+      if (validHoldings(s1.holdings, bySlug)) {
+        const holdings = normalize(s1.holdings.slice(0, MAX_HOLDINGS));
+        return { holdings, links: chainLinks(holdings), positions: gridPositions(holdings), presetId: s1.presetId || '' };
       }
     }
   } catch (e) { /* ignore */ }
-  return fromPreset('balanced-core');
+  return fromPreset('balanced-core', bySlug);
 }
 function download(name, text, type) {
   const blob = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
@@ -50,30 +112,126 @@ function csvCell(v) {
   const s = String(v == null ? '' : v);
   return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
+function nowTime() { try { return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch (e) { return ''; } }
+function trunc(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 
 export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
-  const init = useMemo(() => initialHoldings(query || {}, bySlug), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const init = useMemo(() => initialState(query || {}, bySlug), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [holdings, setHoldings] = useState(init.holdings);
+  const [links, setLinks] = useState(init.links);
+  const [positions, setPositions] = useState(init.positions);
   const [presetId, setPresetId] = useState(init.presetId || '');
+  const [rulesText, setRulesText] = useState(() => init.rulesText || rulesTextFor(init.holdings, bySlug));
+  const [bandPp, setBandPp] = useState(() => (init.bandPp != null ? init.bandPp : 5));
+  const [rulesErrors, setRulesErrors] = useState([]);
+  const [palTab, setPalTab] = useState('library');
   const [palQuery, setPalQuery] = useState('');
   const [palCat, setPalCat] = useState('');
+  const [selectedSlug, setSelectedSlug] = useState(init.holdings[0] ? init.holdings[0].slug : '');
+  const [selectedLinkId, setSelectedLinkId] = useState('');
+  const [pendingFrom, setPendingFrom] = useState('');
+  const [pendingTo, setPendingTo] = useState('');
+  const [wireFrom, setWireFrom] = useState('');
+  const [wireTo, setWireTo] = useState('');
+  const [cam, setCam] = useState({ x: 0, y: 0, k: 1 });
   const [amount, setAmount] = useState(10000000);
   const [years, setYears] = useState(20);
+  const [simYear, setSimYear] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(2);
   const [scenarioId, setScenarioId] = useState('');
+  const [dockTab, setDockTab] = useState('plot');
+  const [savedAt, setSavedAt] = useState('');
+  const [logEntries, setLogEntries] = useState(() => [{ t: nowTime(), msg: 'Portfolio Studio ready — drag nodes, click a right pin then a left pin to link correlations.' }]);
+
+  const svgRef = useRef(null);
+  const fileRef = useRef(null);
+  const dragRef = useRef(null);
+  const panRef = useRef(null);
+  const undoStack = useRef([]);
+  const redoStack = useRef([]);
+  const [undoVer, setUndoVer] = useState(0);
+
+  const addLog = useCallback((msg) => {
+    setLogEntries((prev) => [{ t: nowTime(), msg }].concat(prev).slice(0, 120));
+  }, []);
+  const toast = useCallback((m) => { if (onToast) onToast(m); }, [onToast]);
 
   useEffect(() => {
-    try { localStorage.setItem(LS_KEY, JSON.stringify({ version: 1, presetId, holdings })); } catch (e) { /* private mode */ }
-  }, [holdings, presetId]);
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({ version: 2, presetId, holdings, links, positions, rulesText, bandPp }));
+      setSavedAt(nowTime());
+    } catch (e) { /* private mode */ }
+  }, [holdings, links, positions, presetId, rulesText, bandPp]);
+
+  const snapshot = useCallback(() => JSON.parse(JSON.stringify({ holdings, links, positions, presetId })), [holdings, links, positions, presetId]);
+  const pushUndo = useCallback(() => {
+    undoStack.current.push(snapshot());
+    if (undoStack.current.length > 40) undoStack.current.shift();
+    redoStack.current = [];
+    setUndoVer((v) => v + 1);
+  }, [snapshot]);
+  const applySnap = useCallback((s) => {
+    setHoldings(s.holdings); setLinks(s.links); setPositions(s.positions); setPresetId(s.presetId);
+    setSelectedSlug((prev) => (s.holdings.some((h) => h.slug === prev) ? prev : (s.holdings[0] || {}).slug || ''));
+    setSimYear(0); setPlaying(false);
+  }, []);
+  const doUndo = useCallback(() => {
+    const prev = undoStack.current.pop();
+    if (!prev) return;
+    redoStack.current.push(snapshot());
+    applySnap(prev); setUndoVer((v) => v + 1); addLog('Undo');
+  }, [snapshot, applySnap, addLog]);
+  const doRedo = useCallback(() => {
+    const nxt = redoStack.current.pop();
+    if (!nxt) return;
+    undoStack.current.push(snapshot());
+    applySnap(nxt); setUndoVer((v) => v + 1); addLog('Redo');
+  }, [snapshot, applySnap, addLog]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'Escape') { setPendingFrom(''); setPendingTo(''); return; }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(); }
+      else if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); doRedo(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [doUndo, doRedo]);
 
   const resolved = holdings.map((h) => ({ ...h, inst: bySlug.get(h.slug) })).filter((h) => h.inst);
   const stats = useMemo(() => L.portfolioStats(resolved.map((h) => ({
     slug: h.slug, weight: h.weight, expectedReturn: h.inst.expReturn, volatility: h.inst.vol, classKey: h.inst.classKey
   })), { riskFree: 0.04 }), [holdings]); // eslint-disable-line react-hooks/exhaustive-deps
+  const riskContribs = useMemo(() => {
+    const rc = L.riskContributions(resolved.map((h) => ({ slug: h.slug, weight: h.weight, volatility: h.inst.vol, classKey: h.inst.classKey })));
+    const map = {};
+    (rc || []).forEach((x) => { map[x.slug] = x.riskContribution; });
+    return map;
+  }, [holdings]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const band = useMemo(() => {
     if (!stats) return null;
     return L.monteCarloBand({ expectedReturn: stats.expectedReturn, volatility: stats.volatility, years, paths: 200, seed: 42, initial: amount });
   }, [stats, amount, years]);
+  // Full band is always shown; the playhead marker advances with simYear.
+  const bandSliced = band;
+
+  useEffect(() => {
+    if (!playing) return;
+    const iv = setInterval(() => {
+      setSimYear((y) => {
+        if (y >= years) { setPlaying(false); return y; }
+        return y + 1;
+      });
+    }, 1000 / speed);
+    return () => clearInterval(iv);
+  }, [playing, speed, years]);
+  useEffect(() => {
+    if (playing && simYear >= years) { setPlaying(false); if (band) addLog('Simulation finished — median ' + L.fmtCompactIDR(band.median[years]) + ' at year ' + years + ' (p10 ' + L.fmtCompactIDR(band.p10[years]) + ')'); }
+  }, [playing, simYear, years]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const scenario = D.SCENARIOS.find((s) => s.id === scenarioId) || null;
   const stress = useMemo(() => {
@@ -92,169 +250,624 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
       .filter((c) => !q || (c.ticker + ' ' + c.name + ' ' + c.sector).toLowerCase().includes(q));
   }, [catalog, palQuery, palCat]);
 
-  function loadPreset(id) {
-    const loaded = fromPreset(id);
-    setHoldings(loaded.holdings); setPresetId(loaded.presetId);
-    onToast && onToast('Loaded preset: ' + (D.PRESETS.find((p) => p.id === id) || {}).title);
-  }
-  function addHolding(slug) {
-    if (holdings.some((h) => h.slug === slug)) { onToast && onToast('Already in portfolio'); return; }
-    if (holdings.length >= MAX_HOLDINGS) { onToast && onToast('Maximum ' + MAX_HOLDINGS + ' holdings — remove one first'); return; }
-    const share = 100 / (holdings.length + 1);
-    const next = holdings.map((h) => ({ slug: h.slug, weight: h.weight * (100 - share) / 100 }));
-    next.push({ slug, weight: share });
-    setHoldings(normalize(next)); setPresetId('');
-  }
-  function removeHolding(slug) {
-    if (holdings.length <= 1) return;
-    setHoldings(normalize(holdings.filter((h) => h.slug !== slug))); setPresetId('');
-  }
-  function setWeight(idx, value) {
-    const v = Math.max(0, Math.min(100, +value || 0));
-    const next = holdings.map((h) => ({ ...h }));
-    const others = next.reduce((s, h, i) => (i === idx ? s : s + h.weight), 0);
-    const remaining = 100 - v;
-    next.forEach((h, i) => { if (i !== idx) h.weight = others > 0 ? h.weight * remaining / others : remaining / (next.length - 1 || 1); });
-    next[idx].weight = v;
-    setHoldings(next); setPresetId('');
-  }
-  function equalWeight() {
-    if (!holdings.length) return;
-    setHoldings(holdings.map((h) => ({ slug: h.slug, weight: 100 / holdings.length }))); setPresetId('');
-  }
-  function exportCsv() {
-    const rows = [['slug', 'ticker', 'name', 'weight_pct', 'assumed_return_pct', 'assumed_volatility_pct', 'risk_1_5', 'currency']];
-    resolved.slice().sort((a, b) => b.weight - a.weight).forEach((h) => {
-      rows.push([h.slug, h.inst.ticker, h.inst.name, h.weight.toFixed(2), (h.inst.expReturn * 100).toFixed(2), (h.inst.vol * 100).toFixed(2), h.inst.risk, h.inst.currency].map(csvCell).join(','));
-    });
-    rows.push(['#', 'RRich educational simulation — illustrative assumptions, not a recommendation', '', '', '', '', '', ''].map(csvCell).join(','));
-    download('rrich-portfolio.csv', rows.join('\n'), 'text/csv;charset=utf-8');
-  }
-  function exportJson() {
-    download('rrich-portfolio.json', JSON.stringify({ app: 'RRich Portfolio Studio', kind: 'portfolio', version: 1, presetId, holdings: resolved.map((h) => ({ slug: h.slug, ticker: h.inst.ticker, weight: +h.weight.toFixed(2) })) }, null, 2), 'application/json');
-  }
-  function copyShare() {
-    const payload = btoa(unescape(encodeURIComponent(JSON.stringify(holdings.map((h) => ({ slug: h.slug, weight: Math.round(h.weight * 10) / 10 }))))));
-    const url = location.origin + location.pathname + '#/studio?p=' + encodeURIComponent(payload);
-    if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => onToast && onToast('Share link copied'));
-    else onToast && onToast(url);
-  }
+  const corrOf = useCallback((aSlug, bSlug) => {
+    const a = bySlug.get(aSlug), b = bySlug.get(bSlug);
+    if (!a || !b) return 0;
+    return L.defaultCorrelation(a.classKey, b.classKey, aSlug, bSlug);
+  }, [bySlug]);
 
-  const donutItems = resolved.map((h, i) => ({ label: h.inst.ticker, value: h.weight, color: colorFor(i) }));
-  const scatterPts = resolved.map((h, i) => ({ x: h.inst.vol, y: h.inst.expReturn, weight: h.weight / 100, label: h.inst.ticker, color: colorFor(i) }));
-  const medianEnd = band ? band.median[band.median.length - 1] : null;
-  const p10End = band ? band.p10[band.p10.length - 1] : null;
+  const selected = resolved.find((h) => h.slug === selectedSlug) || null;
+  const selectedLink = links.find((l) => l.id === selectedLinkId) || null;
 
   const metricTile = (label, value, sub, cls) => (
     <div className="metric glass" key={label}><div className="k">{label}</div><div className={'v ' + (cls || '')}>{value}</div>{sub ? <div className="s">{sub}</div> : null}</div>
   );
+
+  /* ---------- mutations (all push undo first) ---------- */
+  function loadPreset(id, silent) {
+    pushUndo();
+    const loaded = fromPreset(id, bySlug);
+    setHoldings(loaded.holdings); setLinks(loaded.links); setPositions(loaded.positions); setPresetId(loaded.presetId);
+    setRulesText(rulesTextFor(loaded.holdings, bySlug)); setRulesErrors([]);
+    setSelectedSlug(loaded.holdings[0].slug); setSelectedLinkId(''); setPendingFrom(''); setPendingTo('');
+    setSimYear(0); setPlaying(false);
+    const p = D.PRESETS.find((x) => x.id === id);
+    if (!silent) { toast('Loaded preset: ' + (p ? p.title : id)); addLog('Preset loaded: ' + (p ? p.title : id)); }
+  }
+  function addHolding(slug) {
+    if (holdings.some((h) => h.slug === slug)) { setSelectedSlug(slug); toast('Already in portfolio'); return; }
+    if (holdings.length >= MAX_HOLDINGS) { toast('Maximum ' + MAX_HOLDINGS + ' holdings — remove one first'); return; }
+    pushUndo();
+    const share = 100 / (holdings.length + 1);
+    const nextHoldings = holdings.map((h) => ({ slug: h.slug, weight: h.weight * (100 - share) / 100 }));
+    nextHoldings.push({ slug, weight: share });
+    const np = { ...positions };
+    np[slug] = { x: 34 + (nextHoldings.length % 3) * 298, y: 36 + Math.floor((nextHoldings.length - 1) / 3) * 162 + 90 };
+    setHoldings(normalize(nextHoldings)); setPositions(np); setPresetId('');
+    setSelectedSlug(slug); setSimYear(0); setPlaying(false);
+    const inst = bySlug.get(slug);
+    toast('Added ' + (inst ? inst.ticker : slug)); addLog('Added ' + (inst ? inst.ticker : slug));
+  }
+  function removeHolding(slug) {
+    if (holdings.length <= 1) return;
+    pushUndo();
+    const inst = bySlug.get(slug);
+    setHoldings(normalize(holdings.filter((h) => h.slug !== slug)));
+    setLinks(links.filter((l) => l.from !== slug && l.to !== slug));
+    setPresetId(''); setSimYear(0); setPlaying(false);
+    if (selectedSlug === slug) setSelectedSlug((holdings.find((h) => h.slug !== slug) || {}).slug || '');
+    toast('Removed ' + (inst ? inst.ticker : slug)); addLog('Removed ' + (inst ? inst.ticker : slug));
+  }
+  const weightPushRef = useRef(0);
+  function setWeight(idx, value, commit) {
+    if (commit && Date.now() - weightPushRef.current > 800) { pushUndo(); weightPushRef.current = Date.now(); }
+    const v = Math.max(0, Math.min(100, +value || 0));
+    const next = holdings.map((h) => ({ ...h }));
+    const others = next.reduce((s, h, i) => (i === idx ? s : s + h.weight), 0);
+    const remaining = 100 - v;
+    next.forEach((h, i) => { if (i !== idx) h.weight = others > 0 ? h.weight * remaining / others : remaining / Math.max(1, next.length - 1); });
+    next[idx].weight = v;
+    setHoldings(next); setPresetId(''); setSimYear(0); setPlaying(false);
+  }
+  function equalWeight() {
+    if (!holdings.length) return;
+    pushUndo();
+    setHoldings(holdings.map((h) => ({ slug: h.slug, weight: 100 / holdings.length })));
+    setPresetId(''); setSimYear(0); addLog('Equal-weighted all holdings');
+  }
+  function addLink(from, to) {
+    if (!from || !to || from === to) return;
+    if (links.some((l) => (l.from === from && l.to === to) || (l.from === to && l.to === from))) { toast('Link already exists'); return; }
+    pushUndo();
+    const link = { id: 'l' + Date.now().toString(36) + '-' + from + '-' + to, from, to };
+    setLinks(links.concat([link])); setSelectedLinkId(link.id); setPendingFrom(''); setPendingTo('');
+    const a = bySlug.get(from), b = bySlug.get(to);
+    toast('Linked ' + (a ? a.ticker : from) + ' → ' + (b ? b.ticker : to));
+    addLog('Link ' + (a ? a.ticker : from) + ' → ' + (b ? b.ticker : to) + ' (correlation ' + corrOf(from, to).toFixed(2) + ')');
+  }
+  function removeLink(id) {
+    pushUndo();
+    const l = links.find((x) => x.id === id);
+    setLinks(links.filter((x) => x.id !== id));
+    if (selectedLinkId === id) setSelectedLinkId('');
+    addLog('Removed link ' + (l ? (bySlug.get(l.from) || {}).ticker + ' → ' + (bySlug.get(l.to) || {}).ticker : id));
+  }
+  function applyRules() {
+    const parsed = L.parseAllocationRules(rulesText);
+    setBandPp(parsed.bandPp);
+    setRulesErrors(parsed.errors);
+    const byTicker = {};
+    catalog.forEach((c) => { if (c.core) byTicker[c.ticker.toUpperCase()] = c.slug; });
+    const matched = holdings.filter((h) => { const inst = bySlug.get(h.slug); return inst && parsed.weightsByTicker[inst.ticker.toUpperCase()] != null; });
+    if (!matched.length) { toast('No rules matched current holdings'); addLog('Rules: no holdings matched'); return; }
+    pushUndo();
+    const matchedSum = matched.reduce((s, h) => s + parsed.weightsByTicker[bySlug.get(h.slug).ticker.toUpperCase()], 0);
+    const remainder = Math.max(0, 100 - matchedSum);
+    const unmatched = holdings.filter((h) => !matched.includes(h));
+    const next = holdings.map((h) => {
+      const inst = bySlug.get(h.slug);
+      const target = inst ? parsed.weightsByTicker[inst.ticker.toUpperCase()] : null;
+      if (target != null) return { slug: h.slug, weight: target };
+      return { slug: h.slug, weight: remainder * (h.weight / 100) * (unmatched.length ? 1 : 0) };
+    });
+    // Normalize unmatched remainder proportionally (they may not sum correctly above).
+    const fixed = normalize(next.map((h, i) => {
+      const inst = bySlug.get(h.slug);
+      const isMatched = inst && parsed.weightsByTicker[inst.ticker.toUpperCase()] != null;
+      return isMatched ? h : { slug: h.slug, weight: h.weight * (remainder / Math.max(1, next.filter((x, xi) => { const xi2 = bySlug.get(x.slug); return !(xi2 && parsed.weightsByTicker[xi2.ticker.toUpperCase()] != null); }).reduce((s, x) => s + x.weight, 0) || 1)) };
+    }));
+    setHoldings(fixed); setPresetId(''); setSimYear(0); setPlaying(false);
+    toast('Rules applied (' + matched.length + ' matched)');
+    addLog('Rules applied: ' + matched.map((h) => (bySlug.get(h.slug) || {}).ticker + '→' + parsed.weightsByTicker[bySlug.get(h.slug).ticker.toUpperCase()] + '%').join(', ') + ' · band ' + parsed.bandPp + 'pp' + (parsed.errors.length ? ' · ' + parsed.errors.length + ' unparsed line(s)' : ''));
+  }
+  function exportCsv() {
+    const rows = [['slug', 'ticker', 'name', 'weight_pct', 'assumed_return_pct', 'assumed_volatility_pct', 'risk_1_5', 'currency', 'risk_contribution_pct']];
+    resolved.slice().sort((a, b) => b.weight - a.weight).forEach((h) => {
+      rows.push([h.slug, h.inst.ticker, h.inst.name, h.weight.toFixed(2), (h.inst.expReturn * 100).toFixed(2), (h.inst.vol * 100).toFixed(2), h.inst.risk, h.inst.currency, ((riskContribs[h.slug] || 0) * 100).toFixed(2)].map(csvCell).join(','));
+    });
+    rows.push(['#', 'RRich educational simulation — illustrative assumptions, not a recommendation', '', '', '', '', '', '', ''].map(csvCell).join(','));
+    download('rrich-portfolio.csv', rows.join('\n'), 'text/csv;charset=utf-8');
+  }
+  function exportJson() {
+    download('rrich-portfolio.json', JSON.stringify({ app: 'RRich Portfolio Studio', kind: 'portfolio', version: 1, presetId, disclaimer: 'Educational simulation — illustrative assumptions, not a recommendation.', holdings: resolved.map((h) => ({ slug: h.slug, ticker: h.inst.ticker, weight: +h.weight.toFixed(2) })), links, positions }, null, 2), 'application/json');
+  }
+  function importJsonFile(ev) {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    if (file.size > 256 * 1024) { toast('Import failed: file too large (max 256KB). Current portfolio unchanged.'); ev.target.value = ''; return; }
+    file.text().then((text) => {
+      try {
+        const data = JSON.parse(text);
+        const hs = data.holdings;
+        if (!validHoldings(hs, bySlug)) throw new Error('holdings invalid');
+        pushUndo();
+        const normalized = normalize(hs.slice(0, MAX_HOLDINGS).map((h) => ({ slug: h.slug, weight: Math.max(0, +h.weight) })));
+        setHoldings(normalized);
+        setLinks(Array.isArray(data.links) ? data.links.filter((l) => l && bySlug.get(l.from) && bySlug.get(l.to) && l.from !== l.to).slice(0, 40) : chainLinks(normalized));
+        setPositions(sanitizePositions(data.positions, normalized));
+        setPresetId(''); setSelectedSlug(normalized[0].slug); setSimYear(0);
+        toast('Portfolio imported'); addLog('Imported portfolio JSON (' + normalized.length + ' holdings)');
+      } catch (e) {
+        toast('Import failed: invalid RRich portfolio file');
+      }
+      ev.target.value = '';
+    });
+  }
+  function copyShare() {
+    const payloadObj = { holdings: holdings.map((h) => ({ slug: h.slug, weight: Math.round(h.weight * 10) / 10 })), links, positions };
+    const payload = btoa(unescape(encodeURIComponent(JSON.stringify(payloadObj))));
+    const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+    const url = location.origin + base + 'studio?p=' + encodeURIComponent(payload);
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Share link copied'));
+    else toast(url);
+  }
+  function fitView() { setCam({ x: 0, y: 0, k: 1 }); toast('View reset'); }
+
+  /* ---------- canvas geometry ---------- */
+  function svgPoint(e) {
+    const svg = svgRef.current;
+    if (!svg || !svg.getScreenCTM) return { x: 0, y: 0 };
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    const m = svg.getScreenCTM();
+    if (!m) return { x: 0, y: 0 };
+    const p = pt.matrixTransform(m.inverse());
+    return { x: p.x, y: p.y };
+  }
+  function onNodePointerDown(e, slug) {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.stopPropagation();
+    setSelectedSlug(slug); setSelectedLinkId('');
+    const p = positions[slug] || { x: 40, y: 40 };
+    dragRef.current = { slug, dx: 0, dy: 0, pushed: false };
+    const sp = svgPoint(e);
+    dragRef.current.dx = sp.x - cam.x - p.x * cam.k;
+    dragRef.current.dy = sp.y - cam.y - p.y * cam.k;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+  }
+  function onBgPointerDown(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    setSelectedSlug(''); setSelectedLinkId(''); setPendingFrom(''); setPendingTo('');
+    panRef.current = { last: svgPoint(e) };
+  }
+  function onSvgPointerMove(e) {
+    if (dragRef.current) {
+      const d = dragRef.current;
+      if (!d.pushed) { pushUndo(); d.pushed = true; }
+      const sp = svgPoint(e);
+      const nx = Math.max(6, Math.min(VIEW_W - NODE_W - 6, (sp.x - cam.x - d.dx) / cam.k));
+      const ny = Math.max(6, Math.min(VIEW_H - NODE_H - 6, (sp.y - cam.y - d.dy) / cam.k));
+      setPositions((prev) => ({ ...prev, [d.slug]: { x: nx, y: ny } }));
+    } else if (panRef.current) {
+      const sp = svgPoint(e);
+      const last = panRef.current.last;
+      setCam((c) => ({ ...c, x: c.x + (sp.x - last.x), y: c.y + (sp.y - last.y) }));
+      panRef.current.last = sp;
+    }
+  }
+  function onSvgPointerUp() { dragRef.current = null; panRef.current = null; }
+  function onWheel(e) {
+    const sp = svgPoint(e);
+    const dy = Math.max(-240, Math.min(240, e.deltaY));
+    const factor = Math.exp(-dy * 0.0012);
+    setCam((c) => {
+      const k2 = Math.max(0.55, Math.min(1.9, c.k * factor));
+      const wx = (sp.x - c.x) / c.k, wy = (sp.y - c.y) / c.k;
+      return { k: k2, x: sp.x - wx * k2, y: sp.y - wy * k2 };
+    });
+  }
+  function onPinDown(e, slug, side) {
+    e.stopPropagation();
+    if (side === 'out') {
+      if (pendingTo && pendingTo !== slug) { addLink(slug, pendingTo); return; }
+      setPendingFrom(slug); setPendingTo(''); setSelectedSlug(slug);
+      toast('Now click a left pin to link');
+    } else {
+      if (pendingFrom && pendingFrom !== slug) { addLink(pendingFrom, slug); return; }
+      setPendingTo(slug); setSelectedSlug(slug);
+      toast('Now click a right pin to link');
+    }
+  }
+  function onNodeKey(e, slug) {
+    const pos = positions[slug] || { x: 40, y: 40 };
+    const step = e.shiftKey ? 24 : 10;
+    let np = null;
+    if (e.key === 'ArrowLeft') np = { x: Math.max(6, pos.x - step), y: pos.y };
+    else if (e.key === 'ArrowRight') np = { x: Math.min(VIEW_W - NODE_W - 6, pos.x + step), y: pos.y };
+    else if (e.key === 'ArrowUp') np = { x: pos.x, y: Math.max(6, pos.y - step) };
+    else if (e.key === 'ArrowDown') np = { x: pos.x, y: Math.min(VIEW_H - NODE_H - 6, pos.y + step) };
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedSlug(slug); return; }
+    if (np) { e.preventDefault(); pushUndo(); setPositions((p) => ({ ...p, [slug]: np })); setSelectedSlug(slug); }
+  }
+
+  const donutItems = resolved.map((h, i) => ({ label: h.inst.ticker, value: h.weight, color: colorFor(i) }));
+  const scatterPts = resolved.map((h, i) => ({ x: h.inst.vol, y: h.inst.expReturn, weight: h.weight / 100, label: h.inst.ticker, color: colorFor(i) }));
+  const simIdx = Math.min(simYear, years);
+  const canUndo = undoStack.current.length > 0;
+  const canRedo = redoStack.current.length > 0;
+  void undoVer;
+
+  const linkPath = (l) => {
+    const a = positions[l.from] || { x: 0, y: 0 }, b = positions[l.to] || { x: 0, y: 0 };
+    const x1 = a.x + NODE_W, y1 = a.y + NODE_H / 2, x2 = b.x, y2 = b.y + NODE_H / 2;
+    const off = Math.max(50, Math.abs(x2 - x1) * 0.35);
+    return { d: `M${x1} ${y1} C ${x1 + off} ${y1}, ${x2 - off} ${y2}, ${x2} ${y2}`, mx: (x1 + x2) / 2, my: (y1 + y2) / 2 - 10 };
+  };
 
   return (
     <div className="view">
       <div className="sec-head" style={{ marginTop: 0 }}>
         <h1 style={{ margin: 0, fontSize: 30, letterSpacing: '-.02em' }}>Portfolio Studio</h1>
         <span className="badge">Illustrative simulation</span>
+        <span className="small muted" aria-live="polite">{savedAt ? 'Saved locally ' + savedAt : ''}</span>
       </div>
-      <p className="muted" style={{ maxWidth: 760, lineHeight: 1.6, marginTop: 0 }}>
-        Add instruments, drag allocations, and watch risk/return consequences update live.
-        Educational only — not financial advice, and every return/volatility figure is a labelled illustrative assumption.
+      <p className="muted" style={{ maxWidth: 820, lineHeight: 1.6, marginTop: 0 }}>
+        Drag holding cards on the canvas. Click a <b>right pin</b>, then a <b>left pin</b>, to link two holdings —
+        the wire colour shows their assumed correlation (teal = diversifying, orange/red = moving together).
+        Press <b>Run</b> to play the Monte Carlo simulation year by year in the Plot dock.
+        Educational only — not financial advice.
       </p>
 
-      <div className="disclaimer" style={{ marginBottom: 14 }}>
-        <b>How to read this:</b> the band shows simulated outcomes under the assumptions in each instrument page — not a forecast.
-        Past or simulated performance does not predict future results. Allocation examples are not recommendations.
+      <div className="studio-topbar glass" role="toolbar" aria-label="Studio controls">
+        <label className="small muted" htmlFor="preset-sel">Preset</label>
+        <select id="preset-sel" className="sel" value={presetId} onChange={(e) => loadPreset(e.target.value)} aria-label="Load model portfolio preset">
+          <option value="">Custom portfolio</option>
+          {D.PRESETS.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+        </select>
+        <button type="button" className="btn btn-sm btn-primary" onClick={() => { if (simYear >= years) setSimYear(0); setPlaying(!playing); addLog(playing ? 'Simulation paused at year ' + simYear : 'Simulation running…'); }} aria-label={playing ? 'Pause simulation' : 'Run simulation'}>{playing ? '❚❚ Pause' : '▶ Run'}</button>
+        <button type="button" className="btn btn-sm" disabled={playing || simYear >= years} onClick={() => { setSimYear((y) => Math.min(years, y + 1)); addLog('Stepped to year ' + (simYear + 1)); }} aria-label="Step simulation one year">Step ⏭</button>
+        <label className="small muted" htmlFor="speed-sel">Speed</label>
+        <select id="speed-sel" className="sel" value={speed} onChange={(e) => setSpeed(+e.target.value)} aria-label="Simulation speed years per second">
+          <option value={1}>1 yr/s</option><option value={2}>2 yr/s</option><option value={4}>4 yr/s</option><option value={8}>8 yr/s</option>
+        </select>
+        <button type="button" className="btn btn-sm" onClick={doUndo} disabled={!canUndo} aria-label="Undo (Control Z)">↩ Undo</button>
+        <button type="button" className="btn btn-sm" onClick={doRedo} disabled={!canRedo} aria-label="Redo (Control Shift Z)">↪ Redo</button>
+        <button type="button" className="btn btn-sm" onClick={fitView} aria-label="Reset canvas view">⌖ Fit</button>
+        <span style={{ flex: 1 }} />
+        <input ref={fileRef} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={importJsonFile} aria-label="Import portfolio JSON file" />
+        <button type="button" className="btn btn-sm" onClick={() => fileRef.current && fileRef.current.click()}>Import JSON</button>
+        <button type="button" className="btn btn-sm" onClick={exportJson}>Export JSON</button>
+        <button type="button" className="btn btn-sm" onClick={exportCsv}>Export CSV</button>
+        <button type="button" className="btn btn-sm btn-primary" onClick={copyShare}>Copy share link</button>
       </div>
+      {presetId && (() => { const p = D.PRESETS.find((x) => x.id === presetId); return p ? <p className="muted small" style={{ margin: '10px 0 0' }}><b>{p.title}</b> ({p.riskLabel}) — {p.desc}</p> : null; })()}
+      {pendingFrom && <p className="small" style={{ margin: '10px 0 0', color: 'var(--accent)' }} aria-live="polite">Linking from {(bySlug.get(pendingFrom) || {}).ticker}… click a left pin on another holding (or press Esc via canvas click).</p>}
 
-      <div className="chip-row" aria-label="Model portfolio presets" style={{ marginBottom: 4 }}>
-        {D.PRESETS.map((p) => (
-          <button key={p.id} type="button" className={'chip' + (presetId === p.id ? ' on' : '')} onClick={() => loadPreset(p.id)}>{p.title}</button>
-        ))}
-      </div>
-      {presetId && (() => { const p = D.PRESETS.find((x) => x.id === presetId); return p ? <p className="muted small" style={{ margin: '10px 0 0' }}><b>{p.riskLabel}</b> — {p.desc}</p> : null; })()}
-
-      <div className="studio-layout">
+      <div className="studio3">
         <aside className="palette glass" aria-label="Instrument palette">
-          <h3>Instrument Library <span className="muted small">({holdings.length}/{MAX_HOLDINGS} in portfolio)</span></h3>
-          <label className="search-field" style={{ marginBottom: 9 }}>
-            <span aria-hidden="true">⌕</span>
-            <input type="search" value={palQuery} onChange={(e) => setPalQuery(e.target.value)} placeholder="Search ticker or name…" aria-label="Search instruments" />
-          </label>
-          <select className="sel" value={palCat} onChange={(e) => setPalCat(e.target.value)} aria-label="Filter by category" style={{ width: '100%' }}>
-            <option value="">All categories</option>
-            {D.CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <div className="palette-list">
-            {coreList.slice(0, 60).map((c) => {
-              const added = holdings.some((h) => h.slug === c.slug);
-              return (
-                <div className="pal-row" key={c.slug}>
-                  <span className="ticker-badge">{c.ticker}</span>
-                  <span className="info"><span className="nm">{c.name}</span><span className="sb">{c.cat} · Risk {c.risk}/5 · {c.currency}</span></span>
-                  <button type="button" className="btn btn-sm" disabled={added} onClick={() => addHolding(c.slug)} aria-label={added ? c.ticker + ' already added' : 'Add ' + c.ticker}>{added ? 'Added' : '+ Add'}</button>
-                </div>
-              );
-            })}
-            {!coreList.length && <p className="muted small">No instruments match. Try another search.</p>}
+          <div className="tab-row" role="tablist" aria-label="Palette tabs">
+            <button type="button" role="tab" aria-selected={palTab === 'library'} className={'tab-btn' + (palTab === 'library' ? ' on' : '')} onClick={() => setPalTab('library')}>Library</button>
+            <button type="button" role="tab" aria-selected={palTab === 'holdings'} className={'tab-btn' + (palTab === 'holdings' ? ' on' : '')} onClick={() => setPalTab('holdings')}>Holdings ({resolved.length})</button>
           </div>
+          {palTab === 'library' ? (
+            <>
+              <label className="search-field" style={{ marginBottom: 9 }}>
+                <span aria-hidden="true">⌕</span>
+                <input type="search" value={palQuery} onChange={(e) => setPalQuery(e.target.value)} placeholder="Search ticker or name…" aria-label="Search instruments" />
+              </label>
+              <select className="sel" value={palCat} onChange={(e) => setPalCat(e.target.value)} aria-label="Filter by category" style={{ width: '100%' }}>
+                <option value="">All categories</option>
+                {D.CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <p className="small muted" style={{ margin: '8px 0 0' }}>{holdings.length}/{MAX_HOLDINGS} in portfolio · click +Add to place on canvas</p>
+              <div className="palette-list">
+                {coreList.slice(0, 70).map((c) => {
+                  const added = holdings.some((h) => h.slug === c.slug);
+                  return (
+                    <div className="pal-row" key={c.slug}>
+                      <span className="ticker-badge">{c.ticker}</span>
+                      <span className="info"><span className="nm">{c.name}</span><span className="sb">{c.cat} · Risk {c.risk}/5 · {c.currency}</span></span>
+                      <button type="button" className="btn btn-sm" disabled={added} onClick={() => addHolding(c.slug)} aria-label={added ? c.ticker + ' already added' : 'Add ' + c.ticker}>{added ? 'Added' : '+ Add'}</button>
+                    </div>
+                  );
+                })}
+                {!coreList.length && <p className="muted small">No instruments match. Try another search.</p>}
+              </div>
+            </>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {resolved.map((h, i) => (
+                <button key={h.slug} type="button" className={'pal-row' + (selectedSlug === h.slug ? ' active' : '')} style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => { setSelectedSlug(h.slug); toast(h.inst.ticker + ' selected'); }} aria-label={'Select ' + h.inst.ticker + ', ' + Math.round(h.weight) + ' percent'}>
+                  <span className="swatch" style={{ background: colorFor(i) }} aria-hidden="true" />
+                  <span className="info"><span className="nm">{h.inst.ticker} · {h.inst.name}</span><span className="sb">{Math.round(h.weight)}% · Risk {h.inst.risk}/5</span></span>
+                </button>
+              ))}
+              {!resolved.length && <p className="muted small">No holdings yet — add from Library.</p>}
+              <p className="small muted">Tip: arrow keys move the selected node (Shift = faster).</p>
+            </div>
+          )}
         </aside>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
-          <section className="panel glass" aria-label="Holdings and allocations">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-              <h3 style={{ margin: 0 }}>Allocations <span className="muted small">(always totals 100%)</span></h3>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-sm" onClick={equalWeight}>Equal weight</button>
-                <button type="button" className="btn btn-sm" onClick={exportCsv}>Export CSV</button>
-                <button type="button" className="btn btn-sm" onClick={exportJson}>Export JSON</button>
-                <button type="button" className="btn btn-sm btn-primary" onClick={copyShare}>Copy share link</button>
-              </div>
-            </div>
-            {resolved.map((h, i) => (
-              <div className="holding-row" key={h.slug}>
-                <span className="swatch" style={{ background: colorFor(resolved.findIndex((x) => x.slug === h.slug)) }} aria-hidden="true" />
-                <span>
-                  <a className="holding-name" href={'#/i/' + h.slug}>{h.inst.ticker} · {h.inst.name}</a>
-                  <span className="holding-sub">{h.inst.classKey} <RiskDots level={h.inst.risk} /></span>
-                </span>
-                <span className="slider-cell">
-                  <input type="range" min="0" max="100" step="1" value={Math.round(h.weight)} disabled={resolved.length <= 1}
-                    onChange={(e) => setWeight(i, e.target.value)}
-                    aria-label={h.inst.ticker + ' allocation percent'} />
-                </span>
-                <output className="wt-out" aria-live="off">{Math.round(h.weight)}%</output>
-                <button type="button" className="icon-btn" onClick={() => removeHolding(h.slug)} disabled={resolved.length <= 1} aria-label={'Remove ' + h.inst.ticker}>×</button>
-              </div>
-            ))}
-            {!resolved.length && <p className="muted">Add at least one instrument from the library.</p>}
+        <div style={{ minWidth: 0 }}>
+          <section className="panel glass canvas-wrap" aria-label="Portfolio canvas">
+            <svg ref={svgRef} viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="canvas-svg" role="group"
+              aria-label="Portfolio canvas. Drag holding cards to arrange them. Click a right pin then a left pin to link correlation. Arrow keys move the selected node."
+              onPointerMove={onSvgPointerMove} onPointerUp={onSvgPointerUp} onPointerLeave={onSvgPointerUp} onWheel={onWheel}>
+              <defs>
+                <pattern id="grid-dots" width="28" height="28" patternUnits="userSpaceOnUse">
+                  <circle cx="2" cy="2" r="1.6" fill="var(--border-strong)" />
+                </pattern>
+              </defs>
+              <rect className="canvas-bg-rect" x="0" y="0" width={VIEW_W} height={VIEW_H} rx="14" />
+              <g transform={`translate(${cam.x},${cam.y}) scale(${cam.k})`}>
+                <rect x="-2000" y="-2000" width="5000" height="4000" fill="url(#grid-dots)" onPointerDown={onBgPointerDown} />
+                {links.map((l) => {
+                  const geo = linkPath(l);
+                  const corr = corrOf(l.from, l.to);
+                  const col = corr >= 0.8 ? '#FF6482' : corr >= 0.55 ? '#FFB020' : '#00C2A8';
+                  const sel = selectedLinkId === l.id;
+                  return (
+                    <g key={l.id}>
+                      <path d={geo.d} fill="none" stroke="transparent" strokeWidth="18" style={{ cursor: 'pointer' }}
+                        onPointerDown={(e) => { e.stopPropagation(); setSelectedLinkId(l.id); setSelectedSlug(''); }} />
+                      <path d={geo.d} fill="none" stroke={col} strokeWidth={sel ? 5 : 1.6 + Math.abs(corr) * 2.4}
+                        strokeDasharray={corr >= 0.8 ? '7 5' : ''} strokeLinecap="round" pointerEvents="none" />
+                      <text x={geo.mx} y={geo.my} textAnchor="middle" fontSize="13" fontFamily="ui-monospace,monospace" fontWeight="700"
+                        fill={col} style={{ paintOrder: 'stroke', stroke: 'var(--surface-2)', strokeWidth: 5 }} pointerEvents="none">{corr.toFixed(2)}</text>
+                    </g>
+                  );
+                })}
+                {resolved.map((h, i) => {
+                  const pos = positions[h.slug] || { x: 40, y: 40 };
+                  const sel = selectedSlug === h.slug;
+                  const isPending = pendingFrom === h.slug || pendingTo === h.slug;
+                  const col = colorFor(i);
+                  return (
+                    <g key={h.slug} className="node-g" transform={`translate(${pos.x},${pos.y})`} tabIndex={0} role="button"
+                      aria-label={`${h.inst.ticker}, ${h.inst.name}, ${Math.round(h.weight)} percent. Drag to move, arrow keys nudge.`}
+                      onPointerDown={(e) => onNodePointerDown(e, h.slug)} onKeyDown={(e) => onNodeKey(e, h.slug)} onFocus={() => setSelectedSlug(h.slug)}>
+                      <rect width={NODE_W} height={NODE_H} rx="16" fill={sel ? 'var(--surface-3)' : 'var(--surface)'}
+                        stroke={isPending ? 'var(--accent)' : sel ? col : 'var(--border-strong)'} strokeWidth={sel || isPending ? 2.6 : 1.4} />
+                      <rect width={NODE_W} height={8} rx="4" fill={col} opacity=".85" />
+                      <text x="16" y="36" fontSize="19" fontWeight="800" fill="var(--text)" fontFamily="ui-monospace,monospace">{h.inst.ticker}</text>
+                      <text x={NODE_W - 14} y="36" textAnchor="end" fontSize="17" fontWeight="800" fill={col} fontFamily="ui-monospace,monospace">{Math.round(h.weight)}%</text>
+                      <text x="16" y="58" fontSize="12.5" fill="var(--text-2)">{trunc(h.inst.name, 31)}</text>
+                      {[1, 2, 3, 4, 5].map((d) => (
+                        <circle key={d} cx={18 + (d - 1) * 14} cy="74" r="4.4" fill={d <= h.inst.risk ? col : 'var(--surface-3)'} stroke="var(--border-strong)" strokeWidth=".7" />
+                      ))}
+                      <text x={NODE_W - 14} y="92" textAnchor="end" fontSize="11.5" fill="var(--text-3)" fontFamily="ui-monospace,monospace">
+                        {L.fmtPctAbs(h.inst.expReturn, 0)} · vol {L.fmtPctAbs(h.inst.vol, 0)}
+                      </text>
+                      <text x="16" y="92" fontSize="11.5" fill="var(--text-3)">risk {h.inst.risk}/5</text>
+                      <g onPointerDown={(e) => onPinDown(e, h.slug, 'in')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPinDown(e, h.slug, 'in'); } }} tabIndex={0} role="button" style={{ cursor: 'crosshair' }} aria-label={'Input pin ' + h.inst.ticker + '. Activate, then activate an output pin to link.'}>
+                        <circle cx="0" cy={NODE_H / 2} r="15" fill="transparent" />
+                        <circle cx="0" cy={NODE_H / 2} r="7" fill={pendingFrom ? 'var(--accent)' : 'var(--surface-3)'} stroke="var(--accent)" strokeWidth="2" />
+                      </g>
+                      <g onPointerDown={(e) => onPinDown(e, h.slug, 'out')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPinDown(e, h.slug, 'out'); } }} tabIndex={0} role="button" style={{ cursor: 'crosshair' }} aria-label={'Output pin ' + h.inst.ticker + '. Activate, then activate an input pin to link.'}>
+                        <circle cx={NODE_W} cy={NODE_H / 2} r="15" fill="transparent" />
+                        <circle cx={NODE_W} cy={NODE_H / 2} r="7" fill={pendingFrom === h.slug ? 'var(--accent)' : 'var(--surface-3)'} stroke="var(--accent)" strokeWidth="2" />
+                      </g>
+                    </g>
+                  );
+                })}
+                {!resolved.length && <text x={VIEW_W / 2} y={VIEW_H / 2} textAnchor="middle" fontSize="18" fill="var(--text-2)">Add an instrument from the Library to begin</text>}
+              </g>
+            </svg>
+            <p className="small muted" style={{ margin: '8px 4px 2px' }}>
+              Canvas: drag empty space to pan · scroll to zoom · drag cards to arrange · pins = correlation links (label = ρ).
+              {simYear > 0 ? ` Simulation at year ${simYear}/${years}.` : ''}
+            </p>
           </section>
 
-          {stats && (
-            <section className="metrics-grid" aria-label="Portfolio metrics" aria-live="polite">
-              {metricTile('Assumed return', L.fmtPctAbs(stats.expectedReturn, 1), 'per year, illustrative', stats.expectedReturn >= 0.04 ? 'pos' : '')}
-              {metricTile('Volatility', L.fmtPctAbs(stats.volatility, 1), 'weighted avg ' + L.fmtPctAbs(stats.weightedAvgVolatility, 1))}
-              {metricTile('Sharpe ratio', stats.sharpe == null ? '—' : stats.sharpe.toFixed(2), 'vs 4% assumed risk-free')}
-              {metricTile('Diversification ratio', stats.diversificationRatio == null ? '—' : stats.diversificationRatio.toFixed(2), 'avg vol ÷ portfolio vol')}
-              {metricTile('Effective holdings', stats.effectiveHoldings == null ? '—' : stats.effectiveHoldings.toFixed(1), 'concentration-adjusted count')}
-              {metricTile('Median outcome', medianEnd == null ? '—' : L.fmtCompactIDR(medianEnd), p10End == null ? '' : 'p10: ' + L.fmtCompactIDR(p10End))}
-            </section>
-          )}
-
-          <section className="panel glass" aria-label="Simulation settings">
-            <h3>Simulation</h3>
-            <div className="ctl-row">
-              <label htmlFor="st-amount">Starting amount (Rp)</label>
-              <input id="st-amount" type="range" min="1000000" max="200000000" step="1000000" value={amount} onChange={(e) => setAmount(+e.target.value)} />
-              <output>{L.fmtCompactIDR(amount)}</output>
+          <section className="panel glass dock" aria-label="Studio docks">
+            <div className="dock-tabs" role="tablist" aria-label="Studio docks">
+              {[['plot', 'Plot — Simulation'], ['log', 'Log'], ['rules', 'Rules (code)'], ['stress', 'Stress Tests']].map(([id, label]) => (
+                <button key={id} type="button" role="tab" aria-selected={dockTab === id} className={'dock-tab' + (dockTab === id ? ' on' : '')} onClick={() => setDockTab(id)}>{label}</button>
+              ))}
             </div>
-            <div className="ctl-row">
-              <label htmlFor="st-years">Horizon (years)</label>
-              <input id="st-years" type="range" min="1" max="40" step="1" value={years} onChange={(e) => setYears(+e.target.value)} />
-              <output>{years} yrs</output>
+            <div className="dock-body">
+              {dockTab === 'plot' && (
+                <div>
+                  <div className="ctl-row">
+                    <label htmlFor="st-amount">Starting amount (Rp)</label>
+                    <input id="st-amount" type="range" min="1000000" max="200000000" step="1000000" value={amount} onChange={(e) => { setAmount(+e.target.value); setSimYear(0); setPlaying(false); }} />
+                    <output>{L.fmtCompactIDR(amount)}</output>
+                  </div>
+                  <div className="ctl-row">
+                    <label htmlFor="st-years">Horizon (years)</label>
+                    <input id="st-years" type="range" min="1" max="40" step="1" value={years} onChange={(e) => { setYears(+e.target.value); setSimYear(0); setPlaying(false); }} />
+                    <output>{years} yrs</output>
+                  </div>
+                  {band && bandSliced && (
+                    <>
+                      <div className="sim-readout" aria-live="polite" style={{ marginBottom: 10 }}>
+                        Year {simIdx}/{years} · Median {L.fmtCompactIDR(bandSliced.median[simIdx])} · p10 {L.fmtCompactIDR(bandSliced.p10[simIdx])} · p90 {L.fmtCompactIDR(bandSliced.p90[simIdx])}
+                        {playing ? ' · ▶ running' : ''}
+                      </div>
+                      <BandChart band={bandSliced} marker={simIdx} formatY={(v) => L.fmtCompactIDR(v)} title={'Simulated portfolio growth over ' + years + ' years, playhead at year ' + simIdx} />
+                    </>
+                  )}
+                </div>
+              )}
+              {dockTab === 'log' && (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <span className="small muted">Studio event log (serial-monitor analogue). {logEntries.length} entries.</span>
+                    <button type="button" className="btn btn-sm" onClick={() => setLogEntries([])}>Clear log</button>
+                  </div>
+                  <div className="log-pane" aria-label="Studio log" tabIndex={0}>
+                    {logEntries.length ? logEntries.map((e, i) => (
+                      <div key={i}><span className="lt-time">[{e.t}]</span> {e.msg}</div>
+                    )) : <div>Log cleared.</div>}
+                  </div>
+                </div>
+              )}
+              {dockTab === 'rules' && (
+                <div>
+                  <p className="small muted" style={{ marginTop: 0 }}>
+                    Allocation-as-code (sketch analogue). One holding per line: <span className="mono">TICKER target 20%</span> · <span className="mono">band 5pp</span> for the drift band ·
+                    lines starting with <span className="mono">#</span> are comments. Apply sets matched tickers to their targets; the remainder is shared by the rest proportionally.
+                  </p>
+                  <textarea className="rules-area" value={rulesText} onChange={(e) => setRulesText(e.target.value)} aria-label="Allocation rules editor" spellCheck={false} />
+                  {rulesErrors.length > 0 && <p className="neg small" aria-live="polite">Unparsed lines: {rulesErrors.join(' · ')}</p>}
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                    <button type="button" className="btn btn-sm btn-primary" onClick={applyRules}>▶ Apply rules</button>
+                    <button type="button" className="btn btn-sm" onClick={() => { setRulesText(rulesTextFor(holdings, bySlug)); setRulesErrors([]); }}>Regenerate from holdings</button>
+                  </div>
+                </div>
+              )}
+              {dockTab === 'stress' && (
+                <div>
+                  <p className="muted small" style={{ marginTop: 0 }}>Apply an instant shock per asset group (no trading, taxes, or fees modelled) and see which sleeve drives the pain.</p>
+                  <div className="chip-row">
+                    <button type="button" className={'chip' + (!scenarioId ? ' on' : '')} onClick={() => setScenarioId('')}>None</button>
+                    {D.SCENARIOS.map((s) => (
+                      <button key={s.id} type="button" className={'chip' + (scenarioId === s.id ? ' on' : '')} onClick={() => setScenarioId(s.id)}>{s.label}</button>
+                    ))}
+                  </div>
+                  {scenario && stress && (
+                    <div style={{ marginTop: 14 }}>
+                      <p style={{ margin: '0 0 8px' }}>{scenario.desc}</p>
+                      <p aria-live="polite">
+                        <b>Portfolio impact:</b> <span className={stress.impact >= 0 ? 'pos' : 'neg'}>{L.fmtPct(stress.impact, 1)}</span>
+                        {' '}({L.fmtIDR(amount * stress.impact)} on {L.fmtCompactIDR(amount)})
+                      </p>
+                      {stress.contributions.map((c) => {
+                        const h = resolved.find((x) => x.slug === c.slug);
+                        return (
+                          <div className="contrib-row" key={c.slug}>
+                            <span>{h ? h.inst.ticker : c.slug} <span className="muted">({Math.round(c.weight * 100)}% × {L.fmtPct(c.shock, 0)})</span></span>
+                            <span className={'mono ' + (c.contribution >= 0 ? 'pos' : 'neg')}>{L.fmtPct(c.contribution, 2)}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {!scenario && <p className="small muted" style={{ marginTop: 12 }}>Pick a scenario above to stress-test the current allocations.</p>}
+                </div>
+              )}
             </div>
-            {band && <BandChart band={band} formatY={(v) => L.fmtCompactIDR(v)} title={'Simulated portfolio growth from ' + L.fmtIDR(amount) + ' over ' + years + ' years'} />}
           </section>
         </div>
+
+        <aside className="panel glass" aria-label="Inspector">
+          <h3>Inspector</h3>
+          {selected ? (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="ticker-badge">{selected.inst.ticker}</span>
+                <RiskDots level={selected.inst.risk} />
+              </div>
+              <h4 style={{ margin: '8px 0 2px', fontSize: 16 }}>{selected.inst.name}</h4>
+              <p className="small muted" style={{ marginTop: 0 }}>{selected.inst.cat} · {selected.inst.sector}</p>
+              <dl style={{ margin: 0 }}>
+                <div className="spec-mini"><dt>Market</dt><dd>{selected.inst.market}</dd></div>
+                <div className="spec-mini"><dt>Currency</dt><dd>{selected.inst.currency}</dd></div>
+                <div className="spec-mini"><dt>Assumed return*</dt><dd>{L.fmtPctAbs(selected.inst.expReturn, 1)} / yr</dd></div>
+                <div className="spec-mini"><dt>Assumed volatility*</dt><dd>{L.fmtPctAbs(selected.inst.vol, 1)} / yr</dd></div>
+                <div className="spec-mini"><dt>Risk contribution</dt><dd>{((riskContribs[selected.slug] || 0) * 100).toFixed(1)}% of portfolio risk</dd></div>
+              </dl>
+              <div className="inspector-sec">
+                <h4>Allocation</h4>
+                <input type="range" min="0" max="100" step="1" value={Math.round(selected.weight)} disabled={resolved.length <= 1}
+                  onChange={(e) => setWeight(holdings.findIndex((h) => h.slug === selected.slug), e.target.value, true)}
+                  aria-label={selected.inst.ticker + ' allocation percent'} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <output className="mono" style={{ fontWeight: 800 }}>{Math.round(selected.weight)}%</output>
+                  <span style={{ display: 'flex', gap: 6 }}>
+                    <a className="btn btn-sm" href={'#/i/' + selected.slug}>Article</a>
+                    <button type="button" className="btn btn-sm" onClick={() => removeHolding(selected.slug)} disabled={resolved.length <= 1} aria-label={'Remove ' + selected.inst.ticker}>Remove</button>
+                  </span>
+                </div>
+              </div>
+              <div className="inspector-sec">
+                <h4>Links ({links.filter((l) => l.from === selected.slug || l.to === selected.slug).length})</h4>
+                {links.filter((l) => l.from === selected.slug || l.to === selected.slug).map((l) => {
+                  const other = l.from === selected.slug ? l.to : l.from;
+                  const corr = corrOf(l.from, l.to);
+                  return (
+                    <div className="link-row" key={l.id}>
+                      <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => setSelectedLinkId(l.id)} aria-label={'Inspect link to ' + (bySlug.get(other) || {}).ticker}>
+                        ↔ {(bySlug.get(other) || {}).ticker} <span className="mono muted">ρ {corr.toFixed(2)}</span>
+                      </button>
+                      <button type="button" className="icon-btn" style={{ width: 34, height: 34 }} onClick={() => removeLink(l.id)} aria-label={'Remove link to ' + (bySlug.get(other) || {}).ticker}>×</button>
+                    </div>
+                  );
+                })}
+                {!links.some((l) => l.from === selected.slug || l.to === selected.slug) && <p className="small muted">No links — click this card&rsquo;s right pin, then another card&rsquo;s left pin.</p>}
+              </div>
+            </>
+          ) : (
+            <p className="muted small">Click a holding card on the canvas (or in the Holdings tab) to inspect it. Click empty canvas to deselect.</p>
+          )}
+
+          {selectedLink && (() => {
+            const a = bySlug.get(selectedLink.from), b = bySlug.get(selectedLink.to);
+            if (!a || !b) return null;
+            const corr = corrOf(selectedLink.from, selectedLink.to);
+            const pair = L.portfolioStats([
+              { slug: a.slug, weight: 50, expectedReturn: a.expReturn, volatility: a.vol, classKey: a.classKey },
+              { slug: b.slug, weight: 50, expectedReturn: b.expReturn, volatility: b.vol, classKey: b.classKey }
+            ]);
+            return (
+              <div className="inspector-sec" aria-live="polite">
+                <h4>Link: {a.ticker} ↔ {b.ticker}</h4>
+                <div className="spec-mini"><dt>Assumed correlation ρ</dt><dd className="mono">{corr.toFixed(2)}</dd></div>
+                <div className="spec-mini"><dt>50/50 combined volatility</dt><dd>{pair ? L.fmtPctAbs(pair.volatility, 1) : '—'}</dd></div>
+                <div className="spec-mini"><dt>Weighted-avg volatility</dt><dd>{pair ? L.fmtPctAbs(pair.weightedAvgVolatility, 1) : '—'}</dd></div>
+                <p className="small muted">
+                  {corr >= 0.8 ? 'Moving together strongly — limited diversification between these two. Dashed red wire.' :
+                    corr >= 0.55 ? 'Highly correlated — treat as nearly one position.' :
+                    corr >= 0.25 ? 'Moderately correlated — some diversification benefit.' :
+                    'Weakly correlated — this pair genuinely diversifies.'}
+                </p>
+                <button type="button" className="btn btn-sm" onClick={() => removeLink(selectedLink.id)}>Remove link</button>
+              </div>
+            );
+          })()}
+
+          <div className="inspector-sec">
+            <h4>Wire by list (keyboard fallback)</h4>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <select className="sel" style={{ flex: 1, minWidth: 100 }} value={wireFrom} onChange={(e) => setWireFrom(e.target.value)} aria-label="Link from holding">
+                <option value="">From…</option>
+                {resolved.map((h) => <option key={h.slug} value={h.slug}>{h.inst.ticker}</option>)}
+              </select>
+              <span aria-hidden="true" style={{ alignSelf: 'center' }}>→</span>
+              <select className="sel" style={{ flex: 1, minWidth: 100 }} value={wireTo} onChange={(e) => setWireTo(e.target.value)} aria-label="Link to holding">
+                <option value="">To…</option>
+                {resolved.map((h) => <option key={h.slug} value={h.slug}>{h.inst.ticker}</option>)}
+              </select>
+              <button type="button" className="btn btn-sm" onClick={() => addLink(wireFrom, wireTo)} disabled={!wireFrom || !wireTo}>Link</button>
+            </div>
+            <p className="small muted">All links ({links.length}):</p>
+            {links.map((l) => (
+              <div className="link-row" key={l.id}>
+                <span style={{ flex: 1 }}>{(bySlug.get(l.from) || {}).ticker} ↔ {(bySlug.get(l.to) || {}).ticker} <span className="mono muted">ρ {corrOf(l.from, l.to).toFixed(2)}</span></span>
+                <button type="button" className="icon-btn" style={{ width: 32, height: 32 }} onClick={() => removeLink(l.id)} aria-label="Remove link">×</button>
+              </div>
+            ))}
+            {!links.length && <p className="small muted">No links yet.</p>}
+          </div>
+
+          <div className="inspector-sec">
+            <h4>Portfolio totals</h4>
+            {stats ? (
+              <dl style={{ margin: 0 }}>
+                <div className="spec-mini"><dt>Assumed return</dt><dd>{L.fmtPctAbs(stats.expectedReturn, 1)} / yr</dd></div>
+                <div className="spec-mini"><dt>Volatility</dt><dd>{L.fmtPctAbs(stats.volatility, 1)} / yr</dd></div>
+                <div className="spec-mini"><dt>Sharpe (vs 4%)</dt><dd>{stats.sharpe == null ? '—' : stats.sharpe.toFixed(2)}</dd></div>
+                <div className="spec-mini"><dt>Rebalance band</dt><dd>±{bandPp}pp drift</dd></div>
+              </dl>
+            ) : <p className="muted small">Add holdings to compute totals.</p>}
+            <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-sm" onClick={equalWeight} disabled={!resolved.length}>Equal weight</button>
+              <a className="btn btn-sm" href="#/learn">Learn →</a>
+            </div>
+          </div>
+        </aside>
       </div>
+
+      {stats && (
+        <section className="metrics-grid" aria-label="Portfolio metrics" style={{ marginTop: 16 }} aria-live="polite">
+          {metricTile('Assumed return', L.fmtPctAbs(stats.expectedReturn, 1), 'per year, illustrative', stats.expectedReturn >= 0.04 ? 'pos' : '')}
+          {metricTile('Volatility', L.fmtPctAbs(stats.volatility, 1), 'weighted avg ' + L.fmtPctAbs(stats.weightedAvgVolatility, 1))}
+          {metricTile('Sharpe ratio', stats.sharpe == null ? '—' : stats.sharpe.toFixed(2), 'vs 4% assumed risk-free')}
+          {metricTile('Diversification ratio', stats.diversificationRatio == null ? '—' : stats.diversificationRatio.toFixed(2), 'avg vol ÷ portfolio vol')}
+          {metricTile('Effective holdings', stats.effectiveHoldings == null ? '—' : stats.effectiveHoldings.toFixed(1), 'concentration-adjusted count')}
+          {metricTile('Links on canvas', String(links.length), links.length ? 'correlation wires' : 'link two pins to add')}
+        </section>
+      )}
 
       <div className="studio-grid-2">
         <section className="panel glass" aria-label="Allocation breakdown">
@@ -271,46 +884,22 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
           </div>
           <details style={{ marginTop: 12 }}>
             <summary className="small muted">Allocation data table</summary>
-            <table className="data-table"><thead><tr><th>Ticker</th><th>Share</th></tr></thead>
-              <tbody>{resolved.map((h) => <tr key={h.slug}><td className="mono">{h.inst.ticker}</td><td>{h.weight.toFixed(1)}%</td></tr>)}</tbody>
+            <table className="data-table"><thead><tr><th>Ticker</th><th>Share</th><th>Risk contrib.</th></tr></thead>
+              <tbody>{resolved.map((h) => <tr key={h.slug}><td className="mono">{h.inst.ticker}</td><td>{h.weight.toFixed(1)}%</td><td>{((riskContribs[h.slug] || 0) * 100).toFixed(1)}%</td></tr>)}</tbody>
             </table>
           </details>
         </section>
-
         <section className="panel glass" aria-label="Risk return scatter">
           <h3>Risk vs Assumed Return</h3>
           <Scatter points={scatterPts} />
         </section>
       </div>
 
-      <section className="panel glass" aria-label="Stress scenarios" style={{ marginTop: 16 }}>
-        <h3>Stress Scenarios</h3>
-        <p className="muted small" style={{ marginTop: 0 }}>Apply an instant shock per asset group (no trading, taxes, or fees modelled) and see which sleeve drives the pain.</p>
-        <div className="chip-row">
-          <button type="button" className={'chip' + (!scenarioId ? ' on' : '')} onClick={() => setScenarioId('')}>None</button>
-          {D.SCENARIOS.map((s) => (
-            <button key={s.id} type="button" className={'chip' + (scenarioId === s.id ? ' on' : '')} onClick={() => setScenarioId(s.id)}>{s.label}</button>
-          ))}
-        </div>
-        {scenario && stress && (
-          <div style={{ marginTop: 14 }}>
-            <p style={{ margin: '0 0 8px' }}>{scenario.desc}</p>
-            <p aria-live="polite">
-              <b>Portfolio impact:</b> <span className={stress.impact >= 0 ? 'pos' : 'neg'}>{L.fmtPct(stress.impact, 1)}</span>
-              {' '}({L.fmtIDR(amount * stress.impact)} on {L.fmtCompactIDR(amount)})
-            </p>
-            {stress.contributions.map((c) => {
-              const h = resolved.find((x) => x.slug === c.slug);
-              return (
-                <div className="contrib-row" key={c.slug}>
-                  <span>{h ? h.inst.ticker : c.slug} <span className="muted">({Math.round(c.weight * 100)}% × {L.fmtPct(c.shock, 0)})</span></span>
-                  <span className={'mono ' + (c.contribution >= 0 ? 'pos' : 'neg')}>{L.fmtPct(c.contribution, 2)}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+      <div className="disclaimer" style={{ marginTop: 16 }}>
+        <b>Remember:</b> links show <i>assumed</i> correlations between asset classes, not live relationships.
+        The simulation is illustrative — not a forecast, recommendation, or personalized advice.
+        Correlations often rise in panics (equities, credit, commodities and crypto may fall together), while bonds/gold help mainly in deflationary flight-to-quality — diversification that works on average may fail when most needed.
+      </div>
     </div>
   );
 }

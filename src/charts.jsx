@@ -67,7 +67,7 @@ function niceDomain(values, padFrac) {
   return [mn - pad, mx + pad];
 }
 
-export function BandChart({ band, formatY, title }) {
+export function BandChart({ band, formatY, title, marker }) {
   if (!band || !band.median || band.median.length < 2) return <div className="chart-empty">Not enough data to chart.</div>;
   const W = 720, H = 300, mL = 74, mR = 16, mT = 14, mB = 32;
   const iw = W - mL - mR, ih = H - mT - mB;
@@ -92,6 +92,14 @@ export function BandChart({ band, formatY, title }) {
         ))}
         <path d={bandPath} className="band-fill" />
         <path d={line(band.median)} className="band-median" fill="none" />
+        {marker != null && marker >= 0 && marker < band.median.length && (
+          <g pointerEvents="none">
+            <line x1={X(marker)} x2={X(marker)} y1={mT} y2={mT + ih} stroke="var(--accent)" strokeWidth="2" strokeDasharray="5 4" />
+            <circle cx={X(marker)} cy={Y(band.median[marker])} r="5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
+            <circle cx={X(marker)} cy={Y(band.p10[marker])} r="4" fill="var(--text-2)" />
+            <circle cx={X(marker)} cy={Y(band.p90[marker])} r="4" fill="var(--text-2)" />
+          </g>
+        )}
         {[0, 0.5, 1].map((f, i) => {
           const idx = Math.round(f * (band.median.length - 1));
           return <text key={i} x={X(idx)} y={H - 8} textAnchor="middle" className="axis-label">Year {idx}</text>;

@@ -30,6 +30,9 @@ jobs:
       - name: Test (smoke suite)
         run: npm test
       - name: Build
+        env:
+          VITE_BASE: /RRich/
+          RRICH_BASE_URL: https://bnbcast.github.io/RRich
         run: npm run build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
