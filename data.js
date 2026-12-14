@@ -65,7 +65,7 @@
     inst({ slug: 'target-retirement-fund', ticker: 'TRF', name: 'Target Retirement Fund', cat: 'Mutual Funds & ETFs', classKey: 'balanced', sector: 'Multi-Asset · Glidepath', market: 'Indonesia/Global variants', currency: 'IDR', risk: 3, expReturn: 0.085, vol: 0.12, summary: 'Auto-glidepath fund that de-risks as the target year approaches.', rationale: 'One-fund automation of the equity→bond shift; check the actual glidepath and fees.', keyRisks: ['Glidepath may not match you', 'Fees', 'Target-date ≠ guarantee'], pros: ['Built-in rebalancing discipline', 'Simple for beginners'], suitableFor: 'Hands-off long-horizon savers.', specs: [['Type', 'Target-date fund'], ['Mechanism', 'Glidepath de-risking'], ['Currency', 'IDR variants exist'], ['Portfolio role', 'All-in-one core']] }),
 
     /* ---- bonds / sukuk archetypes ---- */
-    inst({ slug: 'indonesia-government-bond', ticker: 'FR', name: 'Indonesian Government Bond (FR)', cat: 'Bonds', classKey: 'bondGov', sector: 'Sovereign · IDR', market: 'Secondary (bond market)', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.05, summary: 'Fixed-rate IDR sovereign bond (FR series) paying semiannual coupons; tradable before maturity.', rationale: 'If held to maturity, IDR principal/coupons are sovereign obligations; selling early exposes price risk as yields move.', keyRisks: ['Price falls when yields rise (longer tenor = more)', 'Inflation erodes real return', 'Liquidity/spread on early sale'], pros: ['Sovereign IDR cash flows', 'Tradable secondary market'], suitableFor: 'Hold-to-maturity income builders and bond sleeves.', specs: [['Issuer', 'Republic of Indonesia'], ['Coupon', 'Fixed, semiannual'], ['Tradable', 'Yes (secondary)'], ['Model variants in catalog', '765 tenor×coupon combos']] }),
+    inst({ slug: 'indonesia-government-bond', ticker: 'FR', name: 'Indonesian Government Bond (FR)', cat: 'Bonds', classKey: 'bondGov', sector: 'Sovereign · IDR', market: 'Secondary (bond market)', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.05, summary: 'Fixed-rate IDR sovereign bond (FR series) paying semiannual coupons; tradable before maturity.', rationale: 'If held to maturity, IDR principal/coupons are sovereign obligations; selling early exposes price risk as yields move.', keyRisks: ['Price falls when yields rise (longer tenor = more)', 'Inflation erodes real return', 'Liquidity/spread on early sale'], pros: ['Sovereign IDR cash flows', 'Tradable secondary market'], suitableFor: 'Hold-to-maturity income builders and bond sleeves.', specs: [['Issuer', 'Republic of Indonesia'], ['Coupon', 'Fixed, semiannual'], ['Tradable', 'Yes (secondary)'], ['Model variants in catalog', '2,430 tenor×coupon combos']] }),
     inst({ slug: 'retail-government-bond', ticker: 'ORI/SR', name: 'Retail Government Bond (ORI/SR)', cat: 'Bonds', classKey: 'bondGov', sector: 'Sovereign · Retail IDR', market: 'Primary retail offering', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.02, summary: 'Fixed-rate retail sovereign bonds sold in small denominations (from Rp1 million typical).', rationale: 'Hold-to-maturity retail income; ORI is generally non-tradable, SR is tradable — check the series.', keyRisks: ['Lock-in if non-tradable series', 'Inflation', 'Series terms vary each offering'], pros: ['Small denominations', 'Sovereign-backed cash flows'], suitableFor: 'Beginner bond buyers with hold-to-maturity horizon.', specs: [['Issuer', 'Republic of Indonesia'], ['Minimum', 'Typically Rp1 million'], ['Coupon', 'Fixed, monthly (retail)'], ['Tradable', 'Depends on series']] }),
     inst({ slug: 'sukuk-retail-sr', ticker: 'SR', name: 'Retail Sukuk — Tradable Fixed (SR)', cat: 'Sukuk', classKey: 'sukuk', sector: 'Sovereign Sukuk · IDR', market: 'Primary retail + secondary', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.025, summary: 'Fixed imbal hasil sukuk backed by state assets (ijara/wakalah structure); tradable on secondary market.', rationale: 'Income from underlying asset returns, not interest; sovereign/APBN backing similar to conventional SBN.', keyRisks: ['Early-sale price risk', 'Inflation', 'Series terms vary'], pros: ['Tradable (exit before maturity)', 'Monthly payments typical'], suitableFor: 'Sharia-compliant retail income with an exit option.', specs: [['Structure', 'Ijara / wakalah (per prospectus)'], ['Return', 'Fixed imbal hasil'], ['Tradable', 'Yes (secondary)'], ['Minimum', 'Typically Rp1 million']] }),
     inst({ slug: 'sukuk-retail-st', ticker: 'ST', name: 'Retail Sukuk — Floating with Floor (ST)', cat: 'Sukuk', classKey: 'sukuk', sector: 'Sovereign Sukuk · IDR', market: 'Primary retail (non-tradable)', currency: 'IDR', risk: 2, expReturn: 0.06, vol: 0.015, summary: 'Floating imbal hasil linked to BI rate with a guaranteed minimum (floor); cannot be traded, with limited early redemption after ~12 months.', rationale: 'Return follows policy rate above the floor; liquidity is intentionally constrained.', keyRisks: ['Non-tradable lock-in', 'Floating reset uncertainty', 'Early-redemption caps apply'], pros: ['Floor protects minimum return', 'Rises with BI rate'], suitableFor: 'Buy-and-hold retail investors who can commit for the tenor.', specs: [['Return', 'Floating + floor'], ['Tradable', 'No (early redemption facility)'], ['Minimum', 'Typically Rp1 million'], ['Structure', 'Wakalah (per prospectus)']] }),
@@ -167,7 +167,22 @@
     ['BYAN', 'Bayan Resources', 'Energy · Coal', 4, 0.38, 0.10], ['ITMG', 'Indo Tambangraya Megah', 'Energy · Coal', 3, 0.32, 0.10],
     ['BSDE', 'Bumi Serpong Damai', 'Real Estate · Township Developer', 3, 0.30, 0.09], ['PANI', 'Pantai Indah Kapuk Dua', 'Real Estate · Large Township', 5, 0.50, 0.10],
     ['BDMN', 'Bank Danamon Indonesia', 'Financials · Banks', 3, 0.27, 0.11], ['BNGA', 'Bank CIMB Niaga', 'Financials · Banks', 3, 0.26, 0.11],
-    ['EXCL', 'XLSMART Telecom Sejahtera', 'Communication Services · Telecom', 3, 0.30, 0.10]
+    ['EXCL', 'XLSMART Telecom Sejahtera', 'Communication Services · Telecom', 3, 0.30, 0.10],
+    ['BJBR', 'Bank BJB', 'Financials · Regional Banks', 3, 0.30, 0.10], ['BJTM', 'Bank Jatim', 'Financials · Regional Banks', 3, 0.28, 0.10],
+    ['BNLI', 'Bank Permata', 'Financials · Banks', 3, 0.28, 0.11], ['NISP', 'Bank OCBC NISP', 'Financials · Banks', 3, 0.26, 0.11],
+    ['MEGA', 'Bank Mega', 'Financials · Banks', 3, 0.30, 0.10], ['ARTO', 'Bank Jago', 'Financials · Digital Banks', 4, 0.40, 0.10],
+    ['AMAR', 'Bank Amar Indonesia', 'Financials · Digital Banks', 4, 0.42, 0.10], ['TINS', 'Timah', 'Materials · Tin Mining', 3, 0.34, 0.10],
+    ['BUMI', 'Bumi Resources', 'Energy · Coal', 4, 0.42, 0.10], ['HRUM', 'Harum Energy', 'Energy · Coal', 3, 0.34, 0.10],
+    ['INDY', 'Indika Energy', 'Energy · Diversified Energy', 3, 0.32, 0.10], ['DSSA', 'Dian Swastatika Sentosa', 'Energy · Coal/Utilities', 4, 0.40, 0.10],
+    ['MIDI', 'Midi Utama Indonesia (Alfamidi)', 'Consumer Staples · Minimarkets', 3, 0.28, 0.09], ['SCMA', 'Surya Citra Media', 'Communication Services · Media', 3, 0.30, 0.09],
+    ['MNCN', 'Media Nusantara Citra', 'Communication Services · Media', 4, 0.38, 0.10], ['BIRD', 'Blue Bird', 'Consumer Discretionary · Transportation/Taxi', 3, 0.26, 0.09],
+    ['ASSA', 'Adi Sarana Armada', 'Industrials · Vehicle Rental/Services', 3, 0.30, 0.10], ['KAEF', 'Kimia Farma', 'Healthcare · Pharmaceuticals', 3, 0.32, 0.09],
+    ['INAF', 'Indofarma', 'Healthcare · Pharmaceuticals', 4, 0.40, 0.09], ['HEAL', 'Medikaloka Hermina', 'Healthcare · Hospitals', 3, 0.28, 0.09],
+    ['HEXA', 'Hexindo Adiperkasa', 'Industrials · Heavy Equipment', 3, 0.30, 0.10], ['GJTL', 'Gajah Tunggal', 'Consumer Discretionary · Tires/Auto Parts', 3, 0.30, 0.09],
+    ['JRPT', 'Jaya Real Property', 'Real Estate · Property', 3, 0.28, 0.09], ['MTLA', 'Intiland Development', 'Real Estate · Property', 3, 0.30, 0.09],
+    ['SSIA', 'Surya Semesta Internusa', 'Real Estate · Industrial Estates', 3, 0.32, 0.09], ['ADHI', 'Adhi Karya', 'Industrials · Construction', 4, 0.38, 0.09],
+    ['PTPP', 'PP (Persero)', 'Industrials · Construction', 4, 0.38, 0.09], ['WIKA', 'Wijaya Karya', 'Industrials · Construction', 4, 0.40, 0.09],
+    ['BEST', 'Bekasi Fajar Industrial Estate', 'Real Estate · Industrial Estates', 3, 0.30, 0.09], ['EMTK', 'Elang Mahkota Teknologi', 'Technology · Holdings/Media', 4, 0.40, 0.10]
   ];
   var US_EXTRA = [
     ['AMZN', 'Amazon.com', 'Consumer Discretionary · E-commerce/Cloud', 3, 0.28, 0.10], ['GOOGL', 'Alphabet', 'Technology · Search/Cloud', 3, 0.26, 0.10],
@@ -179,8 +194,47 @@
     ['LLY', 'Eli Lilly', 'Healthcare · Pharmaceuticals', 3, 0.26, 0.10], ['HD', 'Home Depot', 'Consumer Discretionary · Home Retail', 3, 0.24, 0.09],
     ['BRK.B', 'Berkshire Hathaway Class B', 'Financials · Conglomerate/Insurance', 2, 0.17, 0.09], ['JNJ', 'Johnson & Johnson', 'Healthcare · Pharmaceuticals', 2, 0.16, 0.08],
     ['PG', 'Procter & Gamble', 'Consumer Staples · Household', 2, 0.15, 0.08], ['XOM', 'Exxon Mobil', 'Energy · Oil & Gas', 3, 0.25, 0.09],
-    ['TSM', 'Taiwan Semiconductor (TSMC ADR)', 'Technology · Semiconductors', 4, 0.35, 0.11], ['ASML', 'ASML Holding (ADR)', 'Technology · Semiconductor Equipment', 4, 0.33, 0.11]
+    ['TSM', 'Taiwan Semiconductor (TSMC ADR)', 'Technology · Semiconductors', 4, 0.35, 0.11], ['ASML', 'ASML Holding (ADR)', 'Technology · Semiconductor Equipment', 4, 0.33, 0.11],
+    ['AXP', 'American Express', 'Financials · Payments', 2, 0.20, 0.10], ['BAC', 'Bank of America', 'Financials · Banks', 3, 0.24, 0.10],
+    ['WFC', 'Wells Fargo', 'Financials · Banks', 3, 0.24, 0.10], ['C', 'Citigroup', 'Financials · Banks', 4, 0.28, 0.10],
+    ['GS', 'Goldman Sachs', 'Financials · Investment Banks', 4, 0.26, 0.10], ['MS', 'Morgan Stanley', 'Financials · Investment Banks', 3, 0.24, 0.10],
+    ['SCHW', 'Charles Schwab', 'Financials · Brokerage/Wealth', 3, 0.22, 0.10], ['BLK', 'BlackRock', 'Financials · Asset Management', 3, 0.20, 0.10],
+    ['PFE', 'Pfizer', 'Healthcare · Pharmaceuticals', 3, 0.22, 0.08], ['ABT', 'Abbott Laboratories', 'Healthcare · Medical Products', 2, 0.17, 0.08],
+    ['MRK', 'Merck', 'Healthcare · Pharmaceuticals', 3, 0.20, 0.09], ['AMGN', 'Amgen', 'Healthcare · Biotechnology', 3, 0.22, 0.09],
+    ['GILD', 'Gilead Sciences', 'Healthcare · Biotechnology', 3, 0.24, 0.09], ['UNP', 'Union Pacific', 'Industrials · Railroads', 2, 0.18, 0.09],
+    ['CAT', 'Caterpillar', 'Industrials · Machinery', 3, 0.24, 0.10], ['DE', 'Deere & Company', 'Industrials · Agricultural Machinery', 3, 0.24, 0.09],
+    ['HON', 'Honeywell International', 'Industrials · Conglomerate', 3, 0.20, 0.09], ['RTX', 'RTX Corporation', 'Industrials · Aerospace/Defense', 3, 0.22, 0.09],
+    ['LMT', 'Lockheed Martin', 'Industrials · Defense', 3, 0.20, 0.09], ['BA', 'Boeing', 'Industrials · Aerospace', 4, 0.30, 0.09],
+    ['GE', 'GE Aerospace', 'Industrials · Aerospace', 3, 0.24, 0.10], ['MMM', '3M', 'Industrials · Conglomerate', 3, 0.20, 0.08],
+    ['EMR', 'Emerson Electric', 'Industrials · Automation', 2, 0.18, 0.09], ['ETN', 'Eaton', 'Industrials · Electrical Equipment', 3, 0.20, 0.10],
+    ['SHW', 'Sherwin-Williams', 'Consumer Discretionary · Paint & Coatings', 2, 0.17, 0.09], ['LIN', 'Linde', 'Materials · Industrial Gases', 2, 0.16, 0.08],
+    ['NEE', 'NextEra Energy', 'Utilities · Renewable Utilities', 3, 0.22, 0.08], ['SO', 'Southern Company', 'Utilities · Electric', 2, 0.15, 0.07],
+    ['DUK', 'Duke Energy', 'Utilities · Electric', 2, 0.15, 0.07], ['AEP', 'American Electric Power', 'Utilities · Electric', 2, 0.16, 0.07],
+    ['EXC', 'Exelon', 'Utilities · Electric', 3, 0.20, 0.08], ['SBUX', 'Starbucks', 'Consumer Discretionary · Restaurants', 3, 0.22, 0.09],
+    ['MCD', "McDonald's", 'Consumer Discretionary · Restaurants', 2, 0.16, 0.08], ['NKE', 'Nike', 'Consumer Discretionary · Apparel', 3, 0.24, 0.08],
+    ['BKNG', 'Booking Holdings', 'Consumer Discretionary · Travel', 3, 0.24, 0.10], ['ABNB', 'Airbnb', 'Consumer Discretionary · Travel/Tech', 4, 0.32, 0.10],
+    ['UBER', 'Uber Technologies', 'Technology · Ride-hailing/Delivery', 4, 0.34, 0.10], ['DASH', 'DoorDash', 'Consumer Discretionary · Food Delivery', 4, 0.38, 0.10],
+    ['SNOW', 'Snowflake', 'Technology · Cloud Data', 4, 0.40, 0.10], ['PLTR', 'Palantir Technologies', 'Technology · AI/Data', 5, 0.50, 0.10],
+    ['CRWD', 'CrowdStrike', 'Technology · Cybersecurity', 4, 0.36, 0.10], ['PANW', 'Palo Alto Networks', 'Technology · Cybersecurity', 3, 0.28, 0.10],
+    ['NET', 'Cloudflare', 'Technology · Cloud/Edge', 4, 0.38, 0.10], ['DDOG', 'Datadog', 'Technology · Cloud Monitoring', 4, 0.34, 0.10],
+    ['CRM', 'Salesforce', 'Technology · Enterprise Software', 3, 0.24, 0.10], ['ADBE', 'Adobe', 'Technology · Creative/AI Software', 3, 0.24, 0.10],
+    ['INTU', 'Intuit', 'Technology · Financial Software', 3, 0.22, 0.10], ['ISRG', 'Intuitive Surgical', 'Healthcare · Medical Devices', 3, 0.22, 0.10],
+    ['REGN', 'Regeneron Pharmaceuticals', 'Healthcare · Biotechnology', 3, 0.24, 0.09], ['VRTX', 'Vertex Pharmaceuticals', 'Healthcare · Biotechnology', 3, 0.20, 0.09],
+    ['BIIB', 'Biogen', 'Healthcare · Biotechnology', 4, 0.28, 0.08], ['MRNA', 'Moderna', 'Healthcare · Biotechnology', 5, 0.45, 0.08],
+    ['CVX', 'Chevron', 'Energy · Oil & Gas', 3, 0.24, 0.09], ['COP', 'ConocoPhillips', 'Energy · Oil & Gas E&P', 3, 0.26, 0.09],
+    ['SLB', 'SLB (Schlumberger)', 'Energy · Oilfield Services', 3, 0.28, 0.09], ['EOG', 'EOG Resources', 'Energy · Oil & Gas E&P', 3, 0.26, 0.09],
+    ['WMB', 'Williams Companies', 'Energy · Midstream Gas', 3, 0.24, 0.08], ['KMI', 'Kinder Morgan', 'Energy · Midstream', 2, 0.18, 0.07],
+    ['HAL', 'Halliburton', 'Energy · Oilfield Services', 4, 0.32, 0.09]
   ];
+  var EXTRA_NOTES = {
+    excl: ' Note: XLSMART was formed by the XL Axiata–Smartfren merger (ticker EXCL retained) — verify current corporate identity in IDX disclosures.',
+    aces: ' Note: Ace Hardware stores have been rebranding to AZKO; the listed issuer remains Ace Hardware Indonesia (ACES) — verify store-banner details in disclosures.',
+    ammn: ' Note: Amman\u2019s key asset is the Batu Hijau copper/gold mine with large-scale expansion projects — project execution dominates the equity story.',
+    pani: ' Note: PANI is a large-township developer whose valuation has been highly sensitive to land-bank narratives — verify project sales and funding in disclosures.',
+    'brk-b': ' Note: Berkshire\u2019s insurance float and wholly-owned businesses make it a conglomerate, not a typical financial stock; B shares are economic equivalents of A shares at 1/1500 size.',
+    tsm: ' Note: TSMC ADRs embed Taiwan geopolitical risk and TWD/USD translation layered under semiconductor cyclicality.',
+    arto: ' Note: Bank Jago is a digital-bank investment case priced on ecosystem growth (GoTo partnership) rather than current earnings power.'
+  };
   function pushExtraStock(row, market, currency, classKey) {
     var tk = row[0], nm = row[1], sector = row[2];
     var isFin = sector.indexOf('Financials') === 0;
@@ -189,11 +243,12 @@
       : (sector.indexOf('Energy') === 0 || sector.indexOf('Materials') === 0
         ? 'What to check: commodity price exposure, position on the cost curve, capex/project execution, and hedging policy. Earnings follow the commodity cycle, not the calendar.'
         : 'What to check: revenue segment mix, margin trend vs sector peers, balance-sheet leverage, and governance (controlling shareholder, related-party transactions).');
+    var slugKey = tk.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     CORE.push(inst({
-      slug: tk.toLowerCase().replace(/[^a-z0-9]+/g, '-'), ticker: tk, name: nm, cat: 'Stocks', classKey: classKey, sector: sector,
+      slug: slugKey, ticker: tk, name: nm, cat: 'Stocks', classKey: classKey, sector: sector,
       market: market, currency: currency, risk: row[3], expReturn: row[5], vol: row[4],
       summary: nm + ' (' + tk + ') — ' + sector + ' company listed on ' + market + '. Illustrative long-run assumptions; single-stock risk applies in full.',
-      lead: nm + ' operates in the ' + sector + ' sector and is listed on ' + market + ' (currency ' + currency + '). This concise core article records its category, indicative risk/volatility archetype, and key single-stock warnings; the annual report and ' + (currency === 'IDR' ? 'IDX disclosures are' : 'SEC filings are') + ' the authoritative documents.',
+      lead: nm + ' operates in the ' + sector + ' sector and is listed on ' + market + ' (currency ' + currency + '). This concise core article records its category, indicative risk/volatility archetype, and key single-stock warnings; the annual report and ' + (currency === 'IDR' ? 'IDX disclosures are' : 'SEC filings are') + ' the authoritative documents.' + (EXTRA_NOTES[slugKey] || ''),
       how: howText,
       rationale: isFin
         ? 'Bank/payment economics tied to credit and transaction volumes; earnings swing with the financial cycle.'
@@ -247,10 +302,12 @@
     var gold = bySlugOf(CORE, 'physical-gold-bar');
 
     /* Government bonds (model): tenor x coupon grid (1/8% coupon steps, like real series) */
-    var govTenors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30], ci, ti;
+    var govTenors = [], tnI;
+    for (tnI = 1; tnI <= 30; tnI++) govTenors.push(tnI);
+    var ci, ti;
     for (ti = 0; ti < govTenors.length; ti++) {
-      for (ci = 0; ci <= 44; ci++) {
-        var cpn = 0.035 + ci * 0.00125, tn = govTenors[ti];
+      for (ci = 0; ci <= 80; ci++) {
+        var cpn = 0.035 + ci * 0.000625, tn = govTenors[ti];
         var cnum = Math.round(cpn * 10000);
         out.push(cloneVariant(fr, 'gov-bond-' + tn + 'y-' + cnum, 'Government Bond (model) — ' + tn + 'Y · ' + pctStr(cpn) + ' coupon',
           { expReturn: Math.min(0.095, cpn), vol: Math.min(0.12, 0.012 + tn * 0.004), risk: tn >= 10 ? 3 : 2, summary: 'Model FR-style sovereign bond variant: ' + tn + '-year tenor, ' + pctStr(cpn) + ' fixed coupon (semiannual). Parametric illustration — not a specific traded series.' },
@@ -264,7 +321,7 @@
       { r: 'BB', adj: 0.050, risk: 4, volBase: 0.090 }, { r: 'B', adj: 0.070, risk: 5, volBase: 0.120 },
       { r: 'CCC', adj: 0.100, risk: 5, volBase: 0.160 }
     ];
-    var corpTenors = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20], scen = [-0.010, -0.005, 0, 0.005, 0.010];
+    var corpTenors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20], scen = [-0.010, -0.0075, -0.005, -0.0025, 0, 0.0025, 0.005, 0.0075, 0.010];
     ratings.forEach(function (g) {
       corpTenors.forEach(function (tn2) {
         scen.forEach(function (s, si) {
@@ -279,9 +336,9 @@
       });
     });
     /* Retail government bonds (model) */
-    [2, 3, 4, 5, 7, 10].forEach(function (tn3) {
-      for (var rc = 0; rc <= 24; rc++) {
-        var rcpn = 0.045 + rc * 0.00125, rn = Math.round(rcpn * 10000);
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15].forEach(function (tn3) {
+      for (var rc = 0; rc <= 28; rc++) {
+        var rcpn = 0.0425 + rc * 0.00125, rn = Math.round(rcpn * 10000);
         out.push(cloneVariant(retail, 'retail-bond-' + tn3 + 'y-' + rn, 'Retail Bond (model) — ' + tn3 + 'Y · ' + pctStr(rcpn),
           { expReturn: rcpn, vol: 0.015, risk: 2, summary: 'Model retail sovereign bond: ' + tn3 + '-year tenor, ' + pctStr(rcpn) + ' fixed coupon. Series terms (tradability, minimum) vary per offering.' },
           [['Tenor', tn3 + ' years'], ['Coupon (model)', pctStr(rcpn)], ['Minimum (typical)', 'Rp1 million']]));
@@ -289,8 +346,8 @@
     });
     /* Sukuk SR/ST (model) */
     [{ fam: sr, code: 'sr', label: 'Sukuk SR (model)', vol: 0.025, desc: 'Fixed imbal hasil, tradable' }, { fam: st, code: 'st', label: 'Sukuk ST (model)', vol: 0.010, desc: 'Floating with floor, non-tradable' }].forEach(function (cfg) {
-      [1, 2, 3, 4, 5, 7, 10].forEach(function (tn4) {
-        [-0.010, -0.0075, -0.005, -0.0025, 0, 0.0025, 0.005, 0.0075, 0.010].forEach(function (off) {
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (tn4) {
+        [-0.010, -0.00875, -0.0075, -0.00625, -0.005, -0.00375, -0.0025, -0.00125, 0, 0.00125, 0.0025, 0.00375, 0.005, 0.00625, 0.0075, 0.00875, 0.010].forEach(function (off) {
           var rate = Math.round((0.06 + tn4 * 0.0008 + off) * 20000) / 20000, rn2 = Math.round(rate * 10000);
           out.push(cloneVariant(cfg.fam, 'sukuk-' + cfg.code + '-' + tn4 + 'y-' + rn2, cfg.label + ' — ' + tn4 + 'Y · ' + pctStr(rate),
             { expReturn: rate, vol: cfg.vol, risk: 2, summary: 'Model retail sukuk variant: ' + cfg.desc + ', ' + tn4 + '-year tenor, ' + pctStr(rate) + ' imbal hasil. Check the live series prospectus.' },
@@ -299,9 +356,9 @@
       });
     });
     /* Term deposits (model): tenor x tier x rate scenario */
-    var depBase = { 1: 0.0475, 3: 0.05, 6: 0.0525, 9: 0.0538, 12: 0.055, 18: 0.0563, 24: 0.0575, 36: 0.0588, 48: 0.06, 60: 0.0613 };
-    var tiers = [{ t: 'large-bank', label: 'Large Bank', adj: 0 }, { t: 'private-bank', label: 'Private National Bank', adj: 0.0025 }, { t: 'bpr', label: 'BPR (Rural Bank)', adj: 0.0075 }];
-    var rateOffs = [-0.010, -0.0075, -0.005, -0.0025, 0, 0.0025, 0.005, 0.0075, 0.010];
+    var depBase = { 1: 0.0475, 2: 0.0488, 3: 0.05, 4: 0.0513, 5: 0.0519, 6: 0.0525, 7: 0.0531, 8: 0.0538, 9: 0.0538, 10: 0.055, 11: 0.0556, 12: 0.055, 15: 0.0556, 18: 0.0563, 21: 0.0569, 24: 0.0575, 30: 0.0581, 36: 0.0588, 42: 0.0594, 48: 0.06, 54: 0.0606, 60: 0.0613 };
+    var tiers = [{ t: 'large-bank', label: 'Large Bank', adj: 0 }, { t: 'private-bank', label: 'Private National Bank', adj: 0.0025 }, { t: 'bpr', label: 'BPR (Rural Bank)', adj: 0.0075 }, { t: 'digital-bank', label: 'Digital Bank', adj: 0.010 }, { t: 'bpd', label: 'Regional Development Bank', adj: 0.005 }];
+    var rateOffs = [-0.010, -0.00875, -0.0075, -0.00625, -0.005, -0.00375, -0.0025, -0.00125, 0, 0.00125, 0.0025, 0.00375, 0.005, 0.00625, 0.0075, 0.00875, 0.010];
     Object.keys(depBase).forEach(function (mKey) {
       var monthsNum = parseInt(mKey, 10);
       tiers.forEach(function (tier) {
@@ -314,7 +371,7 @@
       });
     });
     /* Gold bars (model): size x form x purity x premium tier */
-    var sizes = [0.25, 0.5, 1, 2.5, 5, 10, 20, 25, 50, 100, 250, 500, 1000];
+    var sizes = [0.1, 0.25, 0.5, 1, 2, 2.5, 3, 5, 10, 15, 20, 25, 30, 50, 75, 100, 200, 250, 500, 750, 1000];
     var premTiers = [{ t: 'standard', label: 'Standard Premium' }, { t: 'premium', label: 'Premium' }, { t: 'collector', label: 'Collector' }];
     sizes.forEach(function (sz) {
       ['bar', 'coin'].forEach(function (form) {
@@ -335,16 +392,19 @@
       { slug: 'gold-fund', code: 'rd-emas' }, { slug: 'dividend-equity-fund', code: 'rds-div' }
     ];
     var shareClasses = [{ t: 'acc', label: 'Accumulating' }, { t: 'dist', label: 'Distributing' }];
-    var minTickets = [{ t: '10rb', label: 'Rp10rb' }, { t: '100rb', label: 'Rp100rb' }, { t: '1jt', label: 'Rp1jt' }, { t: '10jt', label: 'Rp10jt' }];
+    var minTickets = [{ t: '10rb', label: 'Rp10rb' }, { t: '50rb', label: 'Rp50rb' }, { t: '100rb', label: 'Rp100rb' }, { t: '250rb', label: 'Rp250rb' }, { t: '1jt', label: 'Rp1jt' }, { t: '5jt', label: 'Rp5jt' }, { t: '10jt', label: 'Rp10jt' }];
+    var feeTiers = [{ t: 'regular', label: 'Regular fee', adj: 0 }, { t: 'lowfee', label: 'Low-fee class', adj: -0.003 }, { t: 'app', label: 'App channel class', adj: -0.0015 }];
     fundFams.forEach(function (ff) {
       var fam = bySlugOf(CORE, ff.slug);
       if (!fam) return;
       shareClasses.forEach(function (sc) {
         minTickets.forEach(function (mt) {
-          var feeAdj = sc.t === 'dist' ? -0.001 : 0;
-          out.push(cloneVariant(fam, 'fund-' + ff.code + '-' + sc.t + '-' + mt.t, fam.ticker + ' ' + sc.label + ' · min ' + mt.label + ' (model)',
-            { expReturn: Math.max(0.005, fam.expReturn + feeAdj), summary: 'Model share-class variant of ' + fam.name + ': ' + sc.label.toLowerCase() + ' class, ' + mt.label + ' minimum ticket. Real funds differ by prospectus — fees, distribution policy, and settlement vary; check the factsheet.' },
-            [['Share class (model)', sc.label], ['Minimum ticket (model)', mt.label], ['Variant type', 'Model — check the fund factsheet']]));
+          feeTiers.forEach(function (ft) {
+            var feeAdj = (sc.t === 'dist' ? -0.001 : 0) + ft.adj;
+            out.push(cloneVariant(fam, 'fund-' + ff.code + '-' + sc.t + '-' + mt.t + '-' + ft.t, fam.ticker + ' ' + sc.label + ' · min ' + mt.label + ' · ' + ft.label + ' (model)',
+              { expReturn: Math.max(0.005, fam.expReturn + feeAdj), summary: 'Model share-class variant of ' + fam.name + ': ' + sc.label.toLowerCase() + ' class, ' + mt.label + ' minimum ticket, ' + ft.label.toLowerCase() + '. Real funds differ by prospectus — fees, distribution policy, and settlement vary; check the factsheet.' },
+              [['Share class (model)', sc.label], ['Minimum ticket (model)', mt.label], ['Fee tier (model)', ft.label], ['Variant type', 'Model — check the fund factsheet']]));
+          });
         });
       });
     });

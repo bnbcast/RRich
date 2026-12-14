@@ -37,13 +37,18 @@ function arcSeg(cx, cy, rO, rI, a0, a1, fill) {
     ' Z" fill="' + fill + '"/>';
 }
 
-function sceneStocks(W, H, color, rng) {
+function sceneStocks(W, H, color, rng, inst) {
   var base = H - 34, out = '', x = 16;
   var n = 8;
   for (var i = 0; i < n; i++) {
     var bw = 26 + rng() * 34, bh = 34 + rng() * (H - 110);
     var by = base - bh;
     out += '<rect x="' + x.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="3" fill="' + color + '" opacity="' + (0.35 + rng() * 0.45).toFixed(2) + '"/>';
+    if (inst && inst.market && inst.market !== 'IDX' && rng() > 0.45) {
+      var scx = x + bw / 2;
+      out += '<polygon points="' + scx.toFixed(1) + ',' + (by - 13).toFixed(1) + ' ' + (x + 4).toFixed(1) + ',' + by.toFixed(1) + ' ' + (x + bw - 4).toFixed(1) + ',' + by.toFixed(1) + '" fill="' + color + '" opacity=".75"/>';
+      out += '<line x1="' + scx.toFixed(1) + '" x2="' + scx.toFixed(1) + '" y1="' + (by - 13).toFixed(1) + '" y2="' + (by - 24).toFixed(1) + '" stroke="' + color + '" stroke-width="2"/>';
+    }
     var rows = Math.floor(bh / 16), cols = Math.max(1, Math.floor(bw / 12));
     for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
       if (rng() > 0.45) out += '<rect x="' + (x + 5 + c * 12).toFixed(1) + '" y="' + (by + 7 + r * 16).toFixed(1) + '" width="6" height="8" rx="1" fill="#FFFFFF" opacity="' + (0.25 + rng() * 0.5).toFixed(2) + '"/>';
@@ -54,7 +59,7 @@ function sceneStocks(W, H, color, rng) {
   out += '<line x1="10" x2="' + (W - 10) + '" y1="' + base + '" y2="' + base + '" stroke="' + color + '" stroke-width="2" opacity=".7"/>';
   return out;
 }
-function sceneCouponLine(W, H, color, rng, dome) {
+function sceneCouponLine(W, H, color, rng, dome, rough) {
   var y = H * 0.62, out = '';
   var x0 = 30, x1 = W - 44;
   if (dome) {
@@ -67,7 +72,8 @@ function sceneCouponLine(W, H, color, rng, dome) {
   var n = 9, i;
   for (i = 0; i < n; i++) {
     var px = x0 + (x1 - x0) * i / (n - 1);
-    out += '<circle cx="' + px.toFixed(1) + '" cy="' + y + '" r="5.5" fill="' + color + '"/>';
+    var dr = rough ? (3.5 + rng() * 4.5).toFixed(1) : '5.5';
+    out += '<circle cx="' + px.toFixed(1) + '" cy="' + y + '" r="' + dr + '" fill="' + color + '"/>';
     out += '<line x1="' + px.toFixed(1) + '" x2="' + px.toFixed(1) + '" y1="' + (y - 12) + '" y2="' + (y + 12) + '" stroke="' + color + '" stroke-width="1.6" opacity=".65"/>';
   }
   var fx = x1 + 16;
@@ -131,19 +137,58 @@ function sceneIngots(W, H, color, rng, crypto) {
   return out;
 }
 
+function sceneBars(W, H, color, rng) {
+  var weights = [], sum = 0, i;
+  for (i = 0; i < 5; i++) { var w = 0.4 + rng() * 1.8; weights.push(w); sum += w; }
+  var out = '', maxW = W * 0.52, lx = 60;
+  weights.forEach(function (wt, idx) {
+    var ly = 44 + idx * 26, bw = wt / sum * maxW * 2.2;
+    if (bw > maxW) bw = maxW;
+    out += '<rect x="' + lx + '" y="' + ly + '" width="' + bw.toFixed(1) + '" height="15" rx="4" fill="' + PALETTE[idx % PALETTE.length] + '" opacity=".85"/>';
+    out += '<text x="' + (lx + bw + 10).toFixed(1) + '" y="' + (ly + 13) + '" font-size="12" fill="' + color + '" opacity=".9">' + Math.round(wt / sum * 100) + '%</text>';
+  });
+  out += '<text x="60" y="' + (H - 18) + '" font-size="12" fill="' + color + '" opacity=".8">listed-fund allocation bars</text>';
+  return out;
+}
+function sceneWaves(W, H, color, rng) {
+  var out = '', wave;
+  for (wave = 0; wave < 3; wave++) {
+    var baseY = H * (0.38 + wave * 0.16), phase = rng() * 6.28, pts = '', px;
+    for (px = 14; px <= W - 14; px += 18) {
+      pts += (pts ? 'L' : 'M') + px + ' ' + (baseY + Math.sin(px / 46 + phase) * (8 + wave * 3)).toFixed(1) + ' ';
+    }
+    out += '<path d="' + pts + '" fill="none" stroke="' + color + '" stroke-width="2.4" opacity="' + (0.85 - wave * 0.22).toFixed(2) + '"/>';
+  }
+  out += '<text x="18" y="' + (H - 14) + '" font-size="12" fill="' + color + '" opacity=".85">liquidity waves</text>';
+  return out;
+}
+function sceneBarrel(W, H, color, rng) {
+  var cx = W * 0.5, bw = Math.min(W, H) * 0.52, bh = Math.min(W, H) * 0.62;
+  var x = cx - bw / 2, y = H * 0.5 - bh / 2, out = '';
+  out += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="16" fill="' + color + '" opacity=".5"/>';
+  [0.28, 0.5, 0.72].forEach(function (f) {
+    var ly = y + bh * f;
+    out += '<line x1="' + x.toFixed(1) + '" x2="' + (x + bw).toFixed(1) + '" y1="' + ly.toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="' + color + '" stroke-width="5" opacity=".65"/>';
+  });
+  out += '<ellipse cx="' + cx + '" cy="' + y.toFixed(1) + '" rx="' + (bw / 2).toFixed(1) + '" ry="10" fill="' + color + '" opacity=".8"/>';
+  return out;
+}
+
 export function renderInstrumentSvg(inst, opts) {
   var o = opts || {};
   var W = o.width || 560, H = o.height || 200;
-  var color = CAT_COLORS[inst.cat] || '#4F7CFF';
+  var color = inst.slug === 'physical-silver' ? '#9AA7B8' : (CAT_COLORS[inst.cat] || '#4F7CFF');
   var rng = rngFor(inst);
   var gid = 'g' + (inst.slug || 'x').replace(/[^a-z0-9]/gi, '') + '-' + (++artSeq);
   var scene = '';
-  if (inst.cat === 'Stocks') scene = sceneStocks(W, H, color, rng);
-  else if (inst.cat === 'Bonds') scene = sceneCouponLine(W, H, color, rng, false);
-  else if (inst.cat === 'Sukuk') scene = sceneCouponLine(W, H, color, rng, true);
-  else if (inst.cat === 'Mutual Funds & ETFs') scene = sceneDonut(W, H, color, rng);
-  else if (inst.cat === 'Deposits & Money Market') scene = sceneStacks(W, H, color, rng);
-  else if (inst.cat === 'Gold, Commodities & Crypto') scene = sceneIngots(W, H, color, rng, inst.classKey === 'crypto');
+  var isListed = /ETF/.test(inst.ticker || '') || (inst.specs || []).some(function (s) { return /Listed/.test(s[1] || ''); });
+  if (inst.classKey === 'money') scene = sceneWaves(W, H, color, rng);
+  else if (inst.cat === 'Stocks') scene = sceneStocks(W, H, color, rng, inst);
+  else if (inst.cat === 'Bonds') scene = sceneCouponLine(W, H, color, rng, false, inst.classKey === 'bondCorp');
+  else if (inst.cat === 'Sukuk') scene = sceneCouponLine(W, H, color, rng, true, false);
+  else if (inst.cat === 'Mutual Funds & ETFs') scene = isListed ? sceneBars(W, H, color, rng) : sceneDonut(W, H, color, rng);
+  else if (inst.cat === 'Deposits & Money Market') scene = inst.classKey === 'money' ? sceneWaves(W, H, color, rng) : sceneStacks(W, H, color, rng);
+  else if (inst.cat === 'Gold, Commodities & Crypto') scene = inst.slug === 'energy-commodity-proxy' ? sceneBarrel(W, H, color, rng) : sceneIngots(W, H, color, rng, inst.classKey === 'crypto');
   else scene = sceneStacks(W, H, color, rng);
   var dots = [1, 2, 3, 4, 5].map(function (i) {
     return '<circle cx="' + (W - 78 + i * 13) + '" cy="' + (H - 18) + '" r="4" fill="' + (i <= (inst.risk || 3) ? color : 'rgba(128,128,140,.35)') + '"/>';
