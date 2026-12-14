@@ -1,0 +1,447 @@
+/* RRichLogic — pure UMD core: calculators, portfolio solver, seeded Monte Carlo.
+   No DOM, no Math.random, no Date. Rates are decimals (0.07 = 7%) unless named Pct.
+   Invalid input returns null (never NaN), mirroring Schemarick conventions. */
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory();
+  else root.RRichLogic = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  function isNum(x) { return typeof x === 'number' && isFinite(x); }
+  function clamp(x, lo, hi) { return Math.min(hi, Math.max(lo, x)); }
+  function approx(a, b, eps) { return isNum(a) && isNum(b) && Math.abs(a - b) <= (eps == null ? 1e-9 : eps); }
+
+  /* ---------- deterministic RNG (mulberry32) + Gaussian ---------- */
+  function mulberry32(seed) {
+    var a = (seed >>> 0) || 42;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hashSeed(str) {
+    var h = 2166136261 >>> 0, s = String(str == null ? '' : str);
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function gaussian(rng) {
+    var u = 0;
+    while (u < 1e-12) u = rng();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
+  }
+
+  /* ---------- formatting (manual id-ID style, deterministic) ---------- */
+  function groupThousands(n) {
+    var s = String(Math.round(Math.abs(n))), out = '';
+    while (s.length > 3) { out = '.' + s.slice(-3) + out; s = s.slice(0, -3); }
+    return s + out;
+  }
+  function fmtIDR(amount, decimals) {
+    if (!isNum(amount)) return '—';
+    var d = decimals == null ? 0 : decimals;
+    var neg = amount < 0;
+    var v = Math.abs(amount), s = groupThousands(Math.floor(v));
+    if (d > 0) {
+      var frac = Math.round((v - Math.floor(v)) * Math.pow(10, d));
+      if (frac >= Math.pow(10, d)) { s = groupThousands(Math.floor(v) + 1); frac = 0; }
+      var fs = String(frac); while (fs.length < d) fs = '0' + fs;
+      s += ',' + fs;
+    }
+    return (neg ? '-Rp' : 'Rp') + s;
+  }
+  function fmtCompactIDR(amount) {
+    if (!isNum(amount)) return '—';
+    var a = Math.abs(amount), neg = amount < 0 ? '-' : '';
+    function trim1(x) { var s = x.toFixed(1); return s.endsWith('.0') ? s.slice(0, -2) : s.replace('.', ','); }
+    if (a >= 1e12) return neg + 'Rp' + trim1(a / 1e12) + ' T';
+    if (a >= 1e9) return neg + 'Rp' + trim1(a / 1e9) + ' M';
+    if (a >= 1e6) return neg + 'Rp' + trim1(a / 1e6) + ' jt';
+    if (a >= 1e3) return neg + 'Rp' + trim1(a / 1e3) + ' rb';
+    return neg + 'Rp' + Math.round(a);
+  }
+  function fmtPct(rate, digits) {
+    if (!isNum(rate)) return '—';
+    var d = digits == null ? 1 : digits;
+    var s = (rate * 100).toFixed(d).replace('.', ',');
+    return (rate > 0 ? '+' : '') + s + '%';
+  }
+  function fmtPctAbs(rate, digits) {
+    if (!isNum(rate)) return '—';
+    var d = digits == null ? 1 : digits;
+    return (rate * 100).toFixed(d).replace('.', ',') + '%';
+  }
+
+  /* ---------- compound interest & inflation ---------- */
+  function compoundInterest(o) {
+    o = o || {};
+    var P = o.principal, r = o.annualRate, n = o.compoundsPerYear || 12, t = o.years, pmt = o.contributionPerPeriod || 0;
+    if (!isNum(P) || !isNum(r) || !isNum(t) || P < 0 || t < 0 || !isNum(n) || n <= 0) return null;
+    var periods = n * t, i = r / n, factor = Math.pow(1 + i, periods);
+    var fv;
+    if (Math.abs(i) < 1e-12) fv = P + pmt * periods;
+    else fv = P * factor + pmt * ((factor - 1) / i);
+    var contributions = P + pmt * periods;
+    var schedule = [], prev = P;
+    for (var y = 0; y <= Math.floor(t); y++) {
+      var f = Math.pow(1 + i, n * y);
+      var val = Math.abs(i) < 1e-12 ? P + pmt * n * y : P * f + pmt * ((f - 1) / i);
+      schedule.push({ year: y, value: val, contributions: P + pmt * n * y, growth: val - (P + pmt * n * y) });
+      prev = val;
+    }
+    return { futureValue: fv, totalContributions: contributions, interestEarned: fv - contributions, schedule: schedule };
+  }
+  function inflationAdjusted(nominalFutureValue, annualInflationRate, years) {
+    if (!isNum(nominalFutureValue) || !isNum(annualInflationRate) || !isNum(years) || years < 0 || annualInflationRate <= -1) return null;
+    var factor = Math.pow(1 + annualInflationRate, years);
+    var real = nominalFutureValue / factor;
+    return { realValue: real, inflationFactor: factor, purchasingPowerLoss: nominalFutureValue - real, lossPct: factor ? 1 - 1 / factor : null };
+  }
+  function futureCost(todayAmount, annualInflationRate, years) {
+    if (!isNum(todayAmount) || !isNum(annualInflationRate) || !isNum(years)) return null;
+    return todayAmount * Math.pow(1 + annualInflationRate, years);
+  }
+  function realRate(nominalRate, inflationRate) {
+    if (!isNum(nominalRate) || !isNum(inflationRate) || inflationRate <= -1) return null;
+    return (1 + nominalRate) / (1 + inflationRate) - 1;
+  }
+
+  /* ---------- loans / KPR ---------- */
+  function loanPayment(principal, annualRate, months) {
+    if (!isNum(principal) || !isNum(annualRate) || !isNum(months) || principal <= 0 || months <= 0 || annualRate < 0) return null;
+    var r = annualRate / 12;
+    if (r === 0) return principal / months;
+    var f = Math.pow(1 + r, months);
+    return principal * r * f / (f - 1);
+  }
+  function amortize(principal, annualRate, months) {
+    var pay = loanPayment(principal, annualRate, months);
+    if (pay == null) return null;
+    var r = annualRate / 12, bal = principal, totalInterest = 0, schedule = [];
+    for (var m = 1; m <= Math.round(months); m++) {
+      var interest = bal * r, princ = pay - interest;
+      if (m === Math.round(months)) { princ = bal; }
+      bal = Math.max(0, bal - princ);
+      totalInterest += interest;
+      schedule.push({ month: m, payment: princ + interest, principal: princ, interest: interest, balance: bal });
+      if (bal <= 1e-9) { bal = 0; break; }
+    }
+    return { payment: pay, totalInterest: totalInterest, totalPaid: principal + totalInterest, schedule: schedule, months: schedule.length };
+  }
+
+  /* ---------- CAGR / NPV / IRR / ROI ---------- */
+  function cagr(start, end, years) {
+    if (!isNum(start) || !isNum(end) || !isNum(years) || years <= 0 || start <= 0 || end < 0) return null;
+    if (end === 0) return -1;
+    return Math.pow(end / start, 1 / years) - 1;
+  }
+  function npv(rate, cashflows) {
+    if (!isNum(rate) || rate <= -1 || !Array.isArray(cashflows)) return null;
+    var s = 0;
+    for (var t = 0; t < cashflows.length; t++) {
+      if (!isNum(cashflows[t])) return null;
+      s += cashflows[t] / Math.pow(1 + rate, t);
+    }
+    return s;
+  }
+  function irr(cashflows) {
+    if (!Array.isArray(cashflows) || cashflows.length < 2) return null;
+    var hasPos = false, hasNeg = false, i;
+    for (i = 0; i < cashflows.length; i++) {
+      if (!isNum(cashflows[i])) return null;
+      if (cashflows[i] > 0) hasPos = true;
+      if (cashflows[i] < 0) hasNeg = true;
+    }
+    if (!hasPos || !hasNeg) return null;
+    var lo = -0.9999, hi = 1, flo = npv(lo, cashflows), fhi = npv(hi, cashflows), guard = 0;
+    while (flo != null && fhi != null && flo * fhi > 0 && guard < 60) {
+      hi *= 2; fhi = npv(hi, cashflows); guard++;
+      if (!isNum(fhi)) return null;
+    }
+    if (flo == null || fhi == null || flo * fhi > 0) return null;
+    for (i = 0; i < 200; i++) {
+      var mid = (lo + hi) / 2, fm = npv(mid, cashflows);
+      if (fm == null) return null;
+      if (Math.abs(fm) < 1e-12 || (hi - lo) < 1e-12) return mid;
+      if (flo * fm <= 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+    }
+    return (lo + hi) / 2;
+  }
+  function roi(start, end) {
+    if (!isNum(start) || !isNum(end) || start === 0) return null;
+    return end / start - 1;
+  }
+
+  /* ---------- retirement & goals ---------- */
+  function retirementProjection(o) {
+    o = o || {};
+    var age = o.age, retireAge = o.retireAge, monthly = o.monthlySaving, rate = o.annualReturn, infl = o.inflation == null ? 0 : o.inflation;
+    var opening = o.openingBalance || 0;
+    if (!isNum(age) || !isNum(retireAge) || !isNum(monthly) || !isNum(rate) || !isNum(infl)) return null;
+    if (retireAge <= age || monthly < 0 || rate <= -1 || infl <= -1) return null;
+    var years = retireAge - age, n = 12 * years;
+    var i = Math.pow(1 + rate, 1 / 12) - 1;
+    var fvContrib = i === 0 ? monthly * n : monthly * ((Math.pow(1 + i, n) - 1) / i);
+    var fvOpening = opening * Math.pow(1 + rate, years);
+    var nominal = fvContrib + fvOpening;
+    var contributions = monthly * n + opening;
+    return {
+      years: years, months: n, nominalValue: nominal,
+      realValue: nominal / Math.pow(1 + infl, years),
+      totalContributions: contributions, growth: nominal - contributions
+    };
+  }
+  function requiredMonthlySaving(target, annualRate, months) {
+    if (!isNum(target) || !isNum(annualRate) || !isNum(months) || months <= 0 || target < 0) return null;
+    var i = Math.pow(1 + annualRate, 1 / 12) - 1;
+    if (i === 0) return target / months;
+    return target * i / (Math.pow(1 + i, months) - 1);
+  }
+  function emergencyFund(o) {
+    o = o || {};
+    var expense = o.monthlyExpense, months = o.months, saved = o.saved || 0, monthlySaving = o.monthlySaving || 0, rate = o.annualReturn || 0;
+    if (!isNum(expense) || !isNum(months) || expense <= 0 || months <= 0) return null;
+    var target = expense * months;
+    var gap = Math.max(0, target - saved);
+    var monthsNeeded = null;
+    if (gap > 0 && monthlySaving > 0) {
+      var i = Math.pow(1 + rate, 1 / 12) - 1;
+      if (i === 0) monthsNeeded = Math.ceil(gap / monthlySaving);
+      else monthsNeeded = Math.ceil(Math.log(1 + gap * i / monthlySaving) / Math.log(1 + i));
+    }
+    return {
+      target: target, gap: gap, fundedPct: target ? clamp(saved / target, 0, 1) : 0,
+      fullyFunded: gap === 0, monthsNeeded: monthsNeeded,
+      requiredMonthly12: requiredMonthlySaving(gap, rate, 12),
+      requiredMonthlyMonths: o.monthsToTarget ? requiredMonthlySaving(gap, rate, o.monthsToTarget) : null
+    };
+  }
+
+  /* ---------- DCA (seeded, illustrative) ---------- */
+  function dcaSimulate(o) {
+    o = o || {};
+    var monthly = o.monthly, months = o.months, annualReturn = o.annualReturn, annualVol = o.annualVol || 0;
+    var initialIndex = o.initialIndex == null ? 100 : o.initialIndex;
+    var seed = o.seed == null ? 42 : o.seed;
+    if (!isNum(monthly) || !isNum(months) || !isNum(annualReturn) || monthly <= 0 || months <= 0 || initialIndex <= 0) return null;
+    months = Math.round(months);
+    var rng = mulberry32(seed);
+    var sigmaM = annualVol / Math.sqrt(12);
+    var muM = Math.log(1 + annualReturn) / 12 - 0.5 * sigmaM * sigmaM;
+    var index = initialIndex, shares = 0, invested = 0;
+    var indices = [index], values = [0], investedSeries = [0];
+    for (var m = 1; m <= months; m++) {
+      var ret = annualVol === 0 ? Math.pow(1 + annualReturn, 1 / 12) - 1 : Math.exp(muM + sigmaM * gaussian(rng)) - 1;
+      index = index * (1 + ret);
+      shares += monthly / index;
+      invested += monthly;
+      indices.push(index); values.push(shares * index); investedSeries.push(invested);
+    }
+    var finalValue = shares * index;
+    return {
+      indices: indices, values: values, investedSeries: investedSeries,
+      finalValue: finalValue, totalInvested: invested, gain: finalValue - invested,
+      gainPct: invested ? finalValue / invested - 1 : null, shares: shares,
+      avgCost: shares ? invested / shares : null,
+      cagr: cagr(investedSeries[1] || monthly, finalValue, months / 12)
+    };
+  }
+
+  /* ---------- bonds ---------- */
+  function bondPrice(face, couponRate, yearsToMaturity, ytm, freq) {
+    freq = freq || 2;
+    if (!isNum(face) || !isNum(couponRate) || !isNum(yearsToMaturity) || !isNum(ytm) || yearsToMaturity <= 0) return null;
+    var periods = Math.round(yearsToMaturity * freq), cpn = face * couponRate / freq, y = ytm / freq, price = 0, t;
+    for (t = 1; t <= periods; t++) price += cpn / Math.pow(1 + y, t);
+    price += face / Math.pow(1 + y, periods);
+    return price;
+  }
+  function bondYtm(face, couponRate, yearsToMaturity, price, freq) {
+    freq = freq || 2;
+    if (!isNum(price) || price <= 0) return null;
+    var lo = -0.5, hi = 2, i;
+    var plo = bondPrice(face, couponRate, yearsToMaturity, lo, freq);
+    var phi = bondPrice(face, couponRate, yearsToMaturity, hi, freq);
+    if (plo == null || phi == null) return null;
+    for (i = 0; i < 200; i++) {
+      var mid = (lo + hi) / 2, pm = bondPrice(face, couponRate, yearsToMaturity, mid, freq);
+      if (pm == null) return null;
+      if (Math.abs(pm - price) < 1e-10) return mid;
+      if (pm > price) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  function depositMaturity(principal, annualRate, months) {
+    if (!isNum(principal) || !isNum(annualRate) || !isNum(months)) return null;
+    return principal * (1 + annualRate * months / 12);
+  }
+
+  /* ---------- return series stats ---------- */
+  function maxDrawdown(series) {
+    if (!Array.isArray(series) || series.length < 2) return null;
+    var peak = -Infinity, mdd = 0;
+    for (var i = 0; i < series.length; i++) {
+      if (!isNum(series[i])) return null;
+      if (series[i] > peak) peak = series[i];
+      if (peak > 0) mdd = Math.min(mdd, series[i] / peak - 1);
+    }
+    return mdd;
+  }
+  function sharpeFromReturns(returns, riskFreeAnnual) {
+    if (!Array.isArray(returns) || returns.length < 2) return null;
+    var rf = riskFreeAnnual == null ? 0 : riskFreeAnnual;
+    var rfP = Math.pow(1 + rf, 1 / 12) - 1;
+    var mean = 0, i;
+    for (i = 0; i < returns.length; i++) { if (!isNum(returns[i])) return null; mean += returns[i] - rfP; }
+    mean /= returns.length;
+    var variance = 0;
+    for (i = 0; i < returns.length; i++) variance += Math.pow(returns[i] - rfP - mean, 2);
+    var sd = Math.sqrt(variance / returns.length);
+    return sd === 0 ? null : mean / sd * Math.sqrt(12);
+  }
+
+  /* ---------- portfolio solver ---------- */
+  function groupOf(classKey) {
+    if (!classKey) return 'other';
+    if (classKey.indexOf('equity') === 0) return 'equity';
+    if (classKey === 'reit') return 'equity';
+    if (classKey.indexOf('bond') === 0) return 'bond';
+    if (classKey === 'sukuk') return 'sukuk';
+    if (classKey === 'money' || classKey === 'deposit') return 'money';
+    if (classKey === 'gold') return 'gold';
+    if (classKey === 'commodity') return 'commodity';
+    if (classKey === 'crypto') return 'crypto';
+    return 'other';
+  }
+  var GROUP_CORR = {
+    equity:  { equity: 0.85, bond: 0.20, sukuk: 0.25, money: 0.00, gold: 0.10, commodity: 0.25, crypto: 0.55, other: 0.30 },
+    bond:    { equity: 0.20, bond: 0.90, sukuk: 0.70, money: 0.40, gold: -0.10, commodity: 0.10, crypto: 0.10, other: 0.30 },
+    sukuk:   { equity: 0.25, bond: 0.70, sukuk: 0.90, money: 0.45, gold: -0.05, commodity: 0.10, crypto: 0.10, other: 0.30 },
+    money:   { equity: 0.00, bond: 0.40, sukuk: 0.45, money: 0.80, gold: 0.05, commodity: 0.00, crypto: 0.00, other: 0.10 },
+    gold:    { equity: 0.10, bond: -0.10, sukuk: -0.05, money: 0.05, gold: 0.95, commodity: 0.45, crypto: 0.20, other: 0.10 },
+    commodity:{ equity: 0.25, bond: 0.10, sukuk: 0.10, money: 0.00, gold: 0.45, commodity: 0.95, crypto: 0.30, other: 0.20 },
+    crypto:  { equity: 0.55, bond: 0.10, sukuk: 0.10, money: 0.00, gold: 0.20, commodity: 0.30, crypto: 0.95, other: 0.30 },
+    other:   { equity: 0.30, bond: 0.30, sukuk: 0.30, money: 0.10, gold: 0.10, commodity: 0.20, crypto: 0.30, other: 0.80 }
+  };
+  function defaultCorrelation(classA, classB, slugA, slugB) {
+    if (slugA && slugB && slugA === slugB) return 1;
+    var ga = groupOf(classA), gb = groupOf(classB);
+    if (classA && classA === classB) return 0.80;
+    var row = GROUP_CORR[ga];
+    return row && isNum(row[gb]) ? row[gb] : 0.25;
+  }
+  /* holdings: [{weight (any scale, normalized), expectedReturn, volatility, classKey, slug}] */
+  function portfolioStats(holdings, opts) {
+    opts = opts || {};
+    if (!Array.isArray(holdings) || !holdings.length) return null;
+    var active = [], i;
+    for (i = 0; i < holdings.length; i++) {
+      var h = holdings[i];
+      if (isNum(h.weight) && h.weight > 0 && isNum(h.expectedReturn) && isNum(h.volatility) && h.volatility >= 0) active.push(h);
+    }
+    if (!active.length) return null;
+    var sumW = 0;
+    active.forEach(function (h) { sumW += h.weight; });
+    var w = active.map(function (h) { return h.weight / sumW; });
+    var expRet = 0, wAvgVol = 0;
+    active.forEach(function (h, idx) { expRet += w[idx] * h.expectedReturn; wAvgVol += w[idx] * h.volatility; });
+    var variance = 0;
+    for (i = 0; i < active.length; i++) {
+      for (var j = 0; j < active.length; j++) {
+        var rho = (opts.corrFor ? opts.corrFor(active[i], active[j]) : defaultCorrelation(active[i].classKey, active[j].classKey, active[i].slug, active[j].slug));
+        variance += w[i] * w[j] * active[i].volatility * active[j].volatility * clamp(rho, -1, 1);
+      }
+    }
+    var vol = Math.sqrt(Math.max(0, variance));
+    var rf = opts.riskFree == null ? 0.04 : opts.riskFree;
+    var hhi = 0; w.forEach(function (x) { hhi += x * x; });
+    var weightedAvgCorr = 0, pairs = 0;
+    for (i = 0; i < active.length; i++) for (var j = i + 1; j < active.length; j++) {
+      weightedAvgCorr += w[i] * w[j] * defaultCorrelation(active[i].classKey, active[j].classKey, active[i].slug, active[j].slug);
+      pairs += w[i] * w[j];
+    }
+    return {
+      expectedReturn: expRet,
+      volatility: vol,
+      weightedAvgVolatility: wAvgVol,
+      diversificationRatio: vol > 0 ? wAvgVol / vol : null,
+      sharpe: vol > 0 ? (expRet - rf) / vol : null,
+      effectiveHoldings: hhi > 0 ? 1 / hhi : null,
+      avgCorrelation: pairs ? weightedAvgCorr / pairs : null,
+      normalized: active.map(function (h, idx) { return { slug: h.slug, weight: w[idx] }; })
+    };
+  }
+  function stressImpact(holdings, shockFor) {
+    if (!Array.isArray(holdings) || !holdings.length || typeof shockFor !== 'function') return null;
+    var sumW = 0;
+    holdings.forEach(function (h) { if (isNum(h.weight) && h.weight > 0) sumW += h.weight; });
+    if (sumW <= 0) return null;
+    var impact = 0, contributions = [];
+    holdings.forEach(function (h) {
+      if (!isNum(h.weight) || h.weight <= 0) return;
+      var w = h.weight / sumW, shock = shockFor(h) || 0;
+      impact += w * shock;
+      contributions.push({ slug: h.slug, weight: w, shock: shock, contribution: w * shock });
+    });
+    contributions.sort(function (a, b) { return a.contribution - b.contribution; });
+    return { impact: impact, contributions: contributions };
+  }
+
+  /* ---------- seeded Monte Carlo band ---------- */
+  function quantile(sorted, p) {
+    if (!sorted.length) return null;
+    var idx = p * (sorted.length - 1), lo = Math.floor(idx), hi = Math.ceil(idx), frac = idx - lo;
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * frac;
+  }
+  function monteCarloBand(o) {
+    o = o || {};
+    var mu = o.expectedReturn, sigma = o.volatility, years = o.years, paths = o.paths || 200, seed = o.seed == null ? 42 : o.seed;
+    var initial = o.initial == null ? 100 : o.initial;
+    if (!isNum(mu) || !isNum(sigma) || !isNum(years) || years <= 0 || sigma < 0 || initial <= 0) return null;
+    years = Math.round(years); paths = Math.max(10, Math.min(2000, Math.round(paths)));
+    var rng = mulberry32(seed);
+    var drift = Math.log(1 + mu) - 0.5 * sigma * sigma;
+    var store = new Float64Array(paths * (years + 1));
+    var p, y;
+    for (p = 0; p < paths; p++) {
+      var v = initial;
+      store[p * (years + 1)] = v;
+      for (y = 1; y <= years; y++) {
+        v = sigma === 0 ? v * (1 + mu) : v * Math.exp(drift + sigma * gaussian(rng));
+        store[p * (years + 1) + y] = v;
+      }
+    }
+    var xs = [], p10 = [], p25 = [], p50 = [], p75 = [], p90 = [];
+    for (y = 0; y <= years; y++) {
+      var col = [];
+      for (p = 0; p < paths; p++) col.push(store[p * (years + 1) + y]);
+      col.sort(function (a, b) { return a - b; });
+      xs.push(y);
+      p10.push(quantile(col, 0.10)); p25.push(quantile(col, 0.25)); p50.push(quantile(col, 0.50));
+      p75.push(quantile(col, 0.75)); p90.push(quantile(col, 0.90));
+    }
+    return { years: xs, p10: p10, p25: p25, median: p50, p75: p75, p90: p90, paths: paths };
+  }
+  function growthOf100(expectedReturn, volatility, years, seed) {
+    var band = monteCarloBand({ expectedReturn: expectedReturn, volatility: volatility, years: years || 20, paths: 120, seed: seed == null ? 42 : seed, initial: 100 });
+    return band ? band.median : null;
+  }
+
+  return {
+    clamp: clamp, isNum: isNum, approx: approx,
+    mulberry32: mulberry32, hashSeed: hashSeed, gaussian: gaussian,
+    fmtIDR: fmtIDR, fmtCompactIDR: fmtCompactIDR, fmtPct: fmtPct, fmtPctAbs: fmtPctAbs,
+    compoundInterest: compoundInterest, inflationAdjusted: inflationAdjusted,
+    futureCost: futureCost, realRate: realRate,
+    loanPayment: loanPayment, amortize: amortize,
+    cagr: cagr, npv: npv, irr: irr, roi: roi,
+    retirementProjection: retirementProjection, requiredMonthlySaving: requiredMonthlySaving,
+    emergencyFund: emergencyFund, dcaSimulate: dcaSimulate,
+    bondPrice: bondPrice, bondYtm: bondYtm, depositMaturity: depositMaturity,
+    maxDrawdown: maxDrawdown, sharpeFromReturns: sharpeFromReturns,
+    groupOf: groupOf, defaultCorrelation: defaultCorrelation,
+    portfolioStats: portfolioStats, stressImpact: stressImpact,
+    monteCarloBand: monteCarloBand, growthOf100: growthOf100, quantile: quantile
+  };
+});

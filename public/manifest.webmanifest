@@ -1,0 +1,12 @@
+{
+  "name": "RRich — Finance encyclopedia & portfolio simulator",
+  "short_name": "RRich",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#12151c",
+  "theme_color": "#12151c",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
