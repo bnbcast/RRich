@@ -125,7 +125,8 @@ const RULE_TEMPLATES = [
   { id: 'balanced', label: 'Balanced starter', code: '# Balanced starter\n"IDX30 ETF" target 30%\nRDPT target 25%\nRDS-G target 15%\nRDPU target 15%\nRD-EMAS target 10%\nSR target 5%\nband 5pp' },
   { id: 'sleepwell', label: 'Sleep-well / emergency first', code: '# Cash first, growth second\nRDPU target 50%\nRDPT target 30%\nRDS target 20%\nband 5pp' },
   { id: 'lazyglobal', label: 'Lazy global', code: '# One global core\nVOO target 35%\nVXUS target 15%\nRDS target 30%\nRD-EMAS target 10%\nRDPU target 10%\nband 5pp' },
-  { id: 'preservation', label: 'Preservation', code: '# Preservation\nRDPU target 35%\nTD target 35%\nFR target 20%\nRD-EMAS target 10%\nband 3pp' }
+  { id: 'preservation', label: 'Preservation', code: '# Preservation\nRDPU target 35%\nTD target 35%\nFR target 20%\nRD-EMAS target 10%\nband 3pp' },
+  { id: 'lockedcore', label: 'Locked core (lock/min/max)', code: '# Keep cash locked, floor equity exposure\nlock RDPU\nVOO target 30%\nmin VOO 20%\nmax QQQ 15%\n"IDX30 ETF" target 25%\nband 5pp' }
 ];
 
 export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
@@ -373,24 +374,41 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
     const matched = holdings.filter((h) => { const inst = bySlug.get(h.slug); return inst && parsed.weightsByTicker[inst.ticker.toUpperCase()] != null; });
     if (!matched.length) { toast('No rules matched current holdings'); addLog('Rules: no holdings matched'); return; }
     pushUndo();
-    const matchedSum = matched.reduce((s, h) => s + parsed.weightsByTicker[bySlug.get(h.slug).ticker.toUpperCase()], 0);
-    const remainder = Math.max(0, 100 - matchedSum);
-    const unmatched = holdings.filter((h) => !matched.includes(h));
-    const next = holdings.map((h) => {
+    const lockSet = new Set((parsed.locks || []).map((t) => String(t).toUpperCase()));
+    const desired = {};
+    holdings.forEach((h) => {
       const inst = bySlug.get(h.slug);
-      const target = inst ? parsed.weightsByTicker[inst.ticker.toUpperCase()] : null;
-      if (target != null) return { slug: h.slug, weight: target };
-      return { slug: h.slug, weight: remainder * (h.weight / 100) * (unmatched.length ? 1 : 0) };
+      const tk = inst ? inst.ticker.toUpperCase() : '';
+      if (lockSet.has(tk)) desired[h.slug] = h.weight;
+      else if (parsed.weightsByTicker[tk] != null) desired[h.slug] = parsed.weightsByTicker[tk];
+      else desired[h.slug] = h.weight;
     });
-    // Normalize unmatched remainder proportionally (they may not sum correctly above).
-    const fixed = normalize(next.map((h, i) => {
-      const inst = bySlug.get(h.slug);
-      const isMatched = inst && parsed.weightsByTicker[inst.ticker.toUpperCase()] != null;
-      return isMatched ? h : { slug: h.slug, weight: h.weight * (remainder / Math.max(1, next.filter((x, xi) => { const xi2 = bySlug.get(x.slug); return !(xi2 && parsed.weightsByTicker[xi2.ticker.toUpperCase()] != null); }).reduce((s, x) => s + x.weight, 0) || 1)) };
-    }));
+    let lockedSum = 0;
+    holdings.forEach((h) => { const inst = bySlug.get(h.slug); if (inst && lockSet.has(inst.ticker.toUpperCase())) lockedSum += desired[h.slug]; });
+    const pool = Math.max(0, 100 - lockedSum);
+    const unlocked = holdings.filter((h) => { const inst = bySlug.get(h.slug); return !(inst && lockSet.has(inst.ticker.toUpperCase())); });
+    function scaleUnlockedToPool() {
+      const s = unlocked.reduce((acc, h) => acc + desired[h.slug], 0);
+      if (s > 0) unlocked.forEach((h) => { desired[h.slug] *= pool / s; });
+      else if (unlocked.length) unlocked.forEach((h) => { desired[h.slug] = pool / unlocked.length; });
+    }
+    scaleUnlockedToPool();
+    // min/max bounds for unlocked holdings, then one renormalize pass.
+    let bounded = false;
+    unlocked.forEach((h) => {
+      const tk = bySlug.get(h.slug).ticker.toUpperCase();
+      if (parsed.mins && parsed.mins[tk] != null && desired[h.slug] < parsed.mins[tk]) { desired[h.slug] = parsed.mins[tk]; bounded = true; }
+      if (parsed.maxs && parsed.maxs[tk] != null && desired[h.slug] > parsed.maxs[tk]) { desired[h.slug] = parsed.maxs[tk]; bounded = true; }
+    });
+    if (bounded) scaleUnlockedToPool();
+    const fixed = holdings.map((h) => ({ slug: h.slug, weight: desired[h.slug] }));
     setHoldings(fixed); setPresetId(''); setSimYear(0); setPlaying(false);
     toast('Rules applied (' + matched.length + ' matched)');
-    addLog('Rules applied: ' + matched.map((h) => (bySlug.get(h.slug) || {}).ticker + '→' + parsed.weightsByTicker[bySlug.get(h.slug).ticker.toUpperCase()] + '%').join(', ') + ' · band ' + parsed.bandPp + 'pp' + (parsed.errors.length ? ' · ' + parsed.errors.length + ' unparsed line(s)' : ''));
+    const extras = [];
+    if (lockSet.size) extras.push('locked ' + Array.from(lockSet).join(', '));
+    if (parsed.mins && Object.keys(parsed.mins).length) extras.push('mins ' + Object.keys(parsed.mins).map((k) => k + '≥' + parsed.mins[k] + '%').join(', '));
+    if (parsed.maxs && Object.keys(parsed.maxs).length) extras.push('maxs ' + Object.keys(parsed.maxs).map((k) => k + '≤' + parsed.maxs[k] + '%').join(', '));
+    addLog('Rules applied: ' + matched.map((h) => (bySlug.get(h.slug) || {}).ticker + '→' + parsed.weightsByTicker[bySlug.get(h.slug).ticker.toUpperCase()] + '%').join(', ') + ' · band ' + parsed.bandPp + 'pp' + (extras.length ? ' · ' + extras.join(' · ') : '') + (parsed.errors.length ? ' · ' + parsed.errors.length + ' unparsed line(s)' : ''));
   }
   function exportCsv() {
     const rows = [['slug', 'ticker', 'name', 'weight_pct', 'assumed_return_pct', 'assumed_volatility_pct', 'risk_1_5', 'currency', 'risk_contribution_pct']];
@@ -798,6 +816,9 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
                     <div className="rules-preview" aria-live="polite">
                       <span className="muted">Preview: </span>
                       <b>{previewMatched.length}</b> holding{previewMatched.length === 1 ? '' : 's'} matched · targets total <b>{parsedPreview.totalPct.toFixed(1)}%</b> · band <b>±{parsedPreview.bandPp}pp</b>
+                      {parsedPreview.locks && parsedPreview.locks.length > 0 && <> · locked <b>{parsedPreview.locks.join(', ')}</b></>}
+                      {parsedPreview.mins && Object.keys(parsedPreview.mins).length > 0 && <> · min {Object.keys(parsedPreview.mins).map((k) => k + '≥' + parsedPreview.mins[k] + '%').join(', ')}</>}
+                      {parsedPreview.maxs && Object.keys(parsedPreview.maxs).length > 0 && <> · max {Object.keys(parsedPreview.maxs).map((k) => k + '≤' + parsedPreview.maxs[k] + '%').join(', ')}</>}
                       {previewUnknown.length > 0 && <span className="neg"> · not in portfolio: {previewUnknown.join(', ')}</span>}
                       {parsedPreview.duplicates.length > 0 && <span className="neg"> · duplicate lines: {parsedPreview.duplicates.join(', ')}</span>}
                     </div>
@@ -818,7 +839,7 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                     <button type="button" className="btn btn-sm btn-primary" onClick={applyRules}>▶ Apply rules</button>
                     <button type="button" className="btn btn-sm" onClick={() => { setRulesText(rulesTextFor(holdings, bySlug)); setRulesErrors([]); }}>Regenerate from holdings</button>
-                    <span className="small muted" style={{ alignSelf: 'center' }}>Syntax: <span className="mono">TICKER target 20%</span> · <span className="mono">TICKER: 20%</span> · <span className="mono">"IDX30 ETF" 30%</span> · <span className="mono">band 5pp</span> · <span className="mono"># comments</span> · comma decimals accepted (12,5%)</span>
+                    <span className="small muted" style={{ alignSelf: 'center' }}>Syntax: <span className="mono">TICKER target 20%</span> · <span className="mono">TICKER: 20%</span> · <span className="mono">"IDX30 ETF" 30%</span> · <span className="mono">band 5pp</span> · <span className="mono">lock TICKER</span> (keep weight) · <span className="mono">min/max TICKER N%</span> · <span className="mono"># comments</span> · comma decimals accepted (12,5%)</span>
                   </div>
                 </div>
               )}

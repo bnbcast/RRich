@@ -189,6 +189,12 @@ t('parseAllocationRules v2 syntaxes', () => {
   assert.ok(over.errors.some((e) => /total/.test(e.reason)), 'over-100 total flagged');
   assert.equal(L.parseAllocationRules('').bandPp, 5);
   assert.equal(L.parseAllocationRules(null), null);
+  const lm = L.parseAllocationRules('lock RDPU\nmin VOO 10%\nmax QQQ 15%\nVOO 30%');
+  assert.deepEqual(lm.locks, ['RDPU']);
+  assert.equal(lm.mins.VOO, 10);
+  assert.equal(lm.maxs.QQQ, 15);
+  const badLock = L.parseAllocationRules('lock\nband -5pp');
+  assert.equal(badLock.errors.length, 2);
 });
 
 const CAT = D.catalog();

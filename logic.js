@@ -515,7 +515,7 @@
   }
   function parseAllocationRules(text) {
     if (typeof text !== 'string') return null;
-    var weights = {}, bandPp = 5, errors = [], duplicates = [], lines = text.split(/\r?\n/);
+    var weights = {}, bandPp = 5, errors = [], duplicates = [], locks = [], mins = {}, maxs = {}, lines = text.split(/\r?\n/);
     function num(s) { return parseFloat(String(s).replace(',', '.')); }
     function stripComment(line) {
       var inQ = false, i;
@@ -529,6 +529,20 @@
       var lineNo = idx + 1;
       var line = stripComment(raw.trim()).trim();
       if (!line || line[0] === '#') return;
+      var mLock = line.match(/^lock\s+([A-Za-z0-9.\-]{1,12}|"[^"]{1,40}")$/i);
+      if (mLock) {
+        var lockTk = mLock[1].replace(/^"|"$/g, '').toUpperCase();
+        if (locks.indexOf(lockTk) === -1) locks.push(lockTk);
+        return;
+      }
+      var mMM = line.match(/^(min|max)\s+([A-Za-z0-9.\-]{1,12}|"[^"]{1,40}")\s*:?\s+(\d+(?:[.,]\d+)?)\s*%?$/i);
+      if (mMM) {
+        var mmTk = mMM[2].replace(/^"|"$/g, '').toUpperCase(), mmVal = num(mMM[3]);
+        if (!(mmVal >= 0) || mmVal > 100) errors.push({ line: lineNo, text: raw.trim(), reason: mMM[1].toLowerCase() + ' must be between 0 and 100', hint: 'Try: ' + mMM[1].toLowerCase() + ' ' + mmTk + ' 10%' });
+        else if (mMM[1].toLowerCase() === 'min') mins[mmTk] = mmVal;
+        else maxs[mmTk] = mmVal;
+        return;
+      }
       var mBand = line.match(/^band\s*:?\s+(\d+(?:[.,]\d+)?)\s*(?:pp|%)?$/i);
       if (mBand) {
         var bv = num(mBand[1]);
@@ -555,7 +569,7 @@
     var total = 0;
     Object.keys(weights).forEach(function (k) { total += weights[k]; });
     if (total > 100.0001) errors.push({ line: 0, text: '', reason: 'targets total ' + total.toFixed(1) + '% (>100%)', hint: 'Reduce somewhere by ' + (total - 100).toFixed(1) + 'pp' });
-    return { weightsByTicker: weights, bandPp: bandPp, errors: errors, duplicates: duplicates, totalPct: total };
+    return { weightsByTicker: weights, bandPp: bandPp, errors: errors, duplicates: duplicates, totalPct: total, locks: locks, mins: mins, maxs: maxs };
   }
   function feeAdjustedReturn(grossReturn, annualFee) {
     if (!isNum(grossReturn) || !isNum(annualFee)) return null;

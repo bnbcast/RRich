@@ -1,10 +1,9 @@
-/* Deterministic per-instrument SVG artwork (seeded by slug), modelled on
-   Schemarick's hardware-art.js: same instrument always gets the same art.
-   The sparkline shape is drawn from the instrument's illustrative
-   return/volatility assumptions — it is decorative, not a price chart. */
-/* logic.js is loaded first by App.jsx as a UMD side effect (window.RRichLogic). */
-
-const CAT_COLORS = {
+/* Bespoke per-family SVG scenes, seeded by slug (Schemarick's hardware-art
+   analogue): stocks = city towers, bonds = coupon ladder, sukuk = dome over a
+   coupon line, funds = allocation donut, deposits = coin stacks / steps,
+   gold = ingots, crypto = hexagon coin. Decorative only — NOT market data:
+   shapes are seeded by slug, never by prices. */
+var CAT_COLORS = {
   'Stocks': '#4F7CFF',
   'Bonds': '#00C2A8',
   'Sukuk': '#B388FF',
@@ -12,64 +11,156 @@ const CAT_COLORS = {
   'Deposits & Money Market': '#7ED491',
   'Gold, Commodities & Crypto': '#FF9F0A'
 };
-const CAT_GLYPHS = {
-  'Stocks': '↗', 'Bonds': '▤', 'Sukuk': '☾', 'Mutual Funds & ETFs': '▦',
-  'Deposits & Money Market': '▣', 'Gold, Commodities & Crypto': '◆'
-};
+var PALETTE = ['#4F7CFF', '#00C2A8', '#FFB020', '#FF6482', '#B388FF', '#64D2FF', '#7ED491', '#FF9F0A'];
+var artSeq = 0;
 
-function seriesFor(inst, points) {
-  const L = window.RRichLogic;
-  const rng = L.mulberry32(L.hashSeed(inst.slug));
-  const mu = inst.expReturn || 0.07;
-  const sigma = Math.max(0.01, inst.vol || 0.15);
-  const drift = (Math.log(1 + mu) - 0.5 * sigma * sigma) / 12;
-  const volM = sigma / Math.sqrt(12);
-  let v = 100;
-  const out = [v];
-  for (let i = 1; i < points; i++) {
-    const u = Math.max(rng(), 1e-9);
-    const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
-    v *= Math.exp(drift + volM * z);
-    out.push(v);
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function rngFor(inst) {
+  var L = window.RRichLogic;
+  return L.mulberry32(L.hashSeed(inst.slug || inst.ticker || 'x'));
+}
+function polar(cx, cy, r, deg) {
+  var a = (deg - 90) * Math.PI / 180;
+  return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+}
+
+function arcSeg(cx, cy, rO, rI, a0, a1, fill) {
+  var p0 = polar(cx, cy, rO, a0), p1 = polar(cx, cy, rO, a1);
+  var p2 = polar(cx, cy, rI, a1), p3 = polar(cx, cy, rI, a0);
+  var large = (a1 - a0) > 180 ? 1 : 0;
+  return '<path d="M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) +
+    ' A' + rO + ' ' + rO + ' 0 ' + large + ' 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) +
+    ' L' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1) +
+    ' A' + rI + ' ' + rI + ' 0 ' + large + ' 0 ' + p3[0].toFixed(1) + ' ' + p3[1].toFixed(1) +
+    ' Z" fill="' + fill + '"/>';
+}
+
+function sceneStocks(W, H, color, rng) {
+  var base = H - 34, out = '', x = 16;
+  var n = 8;
+  for (var i = 0; i < n; i++) {
+    var bw = 26 + rng() * 34, bh = 34 + rng() * (H - 110);
+    var by = base - bh;
+    out += '<rect x="' + x.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="3" fill="' + color + '" opacity="' + (0.35 + rng() * 0.45).toFixed(2) + '"/>';
+    var rows = Math.floor(bh / 16), cols = Math.max(1, Math.floor(bw / 12));
+    for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+      if (rng() > 0.45) out += '<rect x="' + (x + 5 + c * 12).toFixed(1) + '" y="' + (by + 7 + r * 16).toFixed(1) + '" width="6" height="8" rx="1" fill="#FFFFFF" opacity="' + (0.25 + rng() * 0.5).toFixed(2) + '"/>';
+    }
+    x += bw + 9;
+    if (x > W - 30) break;
   }
+  out += '<line x1="10" x2="' + (W - 10) + '" y1="' + base + '" y2="' + base + '" stroke="' + color + '" stroke-width="2" opacity=".7"/>';
+  return out;
+}
+function sceneCouponLine(W, H, color, rng, dome) {
+  var y = H * 0.62, out = '';
+  var x0 = 30, x1 = W - 44;
+  if (dome) {
+    var cx = (x0 + x1) / 2, rw = (x1 - x0) / 2;
+    out += '<path d="M' + x0 + ' ' + y + ' A' + rw.toFixed(1) + ' ' + (rw * 0.52).toFixed(1) + ' 0 0 1 ' + x1 + ' ' + y + '" fill="none" stroke="' + color + '" stroke-width="2.4" opacity=".75"/>';
+    out += '<circle cx="' + (cx + rw * 0.42).toFixed(1) + '" cy="' + (y - rw * 0.30).toFixed(1) + '" r="9" fill="none" stroke="' + color + '" stroke-width="2.4" opacity=".9"/>';
+    out += '<circle cx="' + (cx + rw * 0.42 + 4).toFixed(1) + '" cy="' + (y - rw * 0.30).toFixed(1) + '" r="7.5" fill="' + color + '" opacity=".18"/>';
+  }
+  out += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + y + '" y2="' + y + '" stroke="' + color + '" stroke-width="2.4"/>';
+  var n = 9, i;
+  for (i = 0; i < n; i++) {
+    var px = x0 + (x1 - x0) * i / (n - 1);
+    out += '<circle cx="' + px.toFixed(1) + '" cy="' + y + '" r="5.5" fill="' + color + '"/>';
+    out += '<line x1="' + px.toFixed(1) + '" x2="' + px.toFixed(1) + '" y1="' + (y - 12) + '" y2="' + (y + 12) + '" stroke="' + color + '" stroke-width="1.6" opacity=".65"/>';
+  }
+  var fx = x1 + 16;
+  out += '<path d="M' + fx + ' ' + y + ' L' + fx + ' ' + (y - 26) + ' L' + (fx + 18) + ' ' + (y - 21) + ' L' + fx + ' ' + (y - 16) + ' Z" fill="' + color + '"/>';
+  out += '<text x="' + x0 + '" y="' + (y + 34) + '" font-size="12" fill="' + color + '" opacity=".85">coupon timeline</text>';
+  return out;
+}
+function sceneDonut(W, H, color, rng) {
+  var cx = W * 0.32, cy = H * 0.52, rO = Math.min(W, H) * 0.34, rI = rO * 0.62;
+  var weights = [], sum = 0, i;
+  for (i = 0; i < 5; i++) { var w = 0.4 + rng() * 1.6; weights.push(w); sum += w; }
+  var acc = 0, out = '', gap = weights.length > 1 ? 2 : 0;
+  for (i = 0; i < weights.length; i++) {
+    var sweep = weights[i] / sum * 360;
+    out += arcSeg(cx, cy, rO, rI, acc + gap / 2, acc + sweep - gap / 2, PALETTE[i % PALETTE.length]);
+    acc += sweep;
+  }
+  out += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (rI - 6).toFixed(1) + '" fill="none"/>';
+  out += '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" font-size="13" font-weight="800" fill="' + color + '">100%</text>';
+  var lx = W * 0.58;
+  for (i = 0; i < weights.length; i++) {
+    var ly = H * 0.30 + i * 20;
+    out += '<rect x="' + lx + '" y="' + (ly - 10) + '" width="12" height="12" rx="3" fill="' + PALETTE[i % PALETTE.length] + '"/>';
+    out += '<text x="' + (lx + 20) + '" y="' + ly + '" font-size="12" fill="' + color + '" opacity=".9">' + Math.round(weights[i] / sum * 100) + '%</text>';
+  }
+  return out;
+}
+function sceneStacks(W, H, color, rng) {
+  var base = H - 36, out = '';
+  var cols = 5, i;
+  for (i = 0; i < cols; i++) {
+    var cx = 50 + i * ((W - 100) / (cols - 1 || 1));
+    var coins = 2 + Math.floor(rng() * 5) + i;
+    for (var j = 0; j < coins; j++) {
+      out += '<ellipse cx="' + cx.toFixed(1) + '" cy="' + (base - j * 13) + '" rx="17" ry="6.5" fill="' + color + '" opacity="' + (0.5 + j * 0.08).toFixed(2) + '"/>';
+    }
+  }
+  out += '<line x1="16" x2="' + (W - 16) + '" y1="' + base + '" y2="' + base + '" stroke="' + color + '" stroke-width="2" opacity=".7"/>';
+  out += '<text x="16" y="' + (H - 12) + '" font-size="12" fill="' + color + '" opacity=".85">parked &amp; preserved</text>';
+  return out;
+}
+function sceneIngots(W, H, color, rng, crypto) {
+  var out = '';
+  if (crypto) {
+    var cx = W * 0.5, cy = H * 0.5, r = Math.min(W, H) * 0.34, pts = '';
+    for (var i = 0; i < 6; i++) {
+      var a = (60 * i - 90) * Math.PI / 180;
+      pts += (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1) + ' ';
+    }
+    out += '<polygon points="' + pts + '" fill="' + color + '" opacity=".28" stroke="' + color + '" stroke-width="3"/>';
+    out += '<text x="' + cx + '" y="' + (cy + 13) + '" text-anchor="middle" font-size="34" font-weight="800" fill="' + color + '">₿</text>';
+    return out;
+  }
+  var base = H - 52, sizes = [0.62, 0.46, 0.32], cx2 = W * 0.5;
+  sizes.forEach(function (f, idx) {
+    var w = W * 0.52 * f + 34, hgt = 22, y = base - idx * (hgt + 7), x = cx2 - w / 2;
+    var inset = w * 0.16;
+    out += '<polygon points="' + x + ',' + y + ' ' + (x + inset) + ',' + (y - hgt) + ' ' + (x + w - inset) + ',' + (y - hgt) + ' ' + (x + w) + ',' + y + '" fill="' + color + '" opacity="' + (0.55 + idx * 0.18).toFixed(2) + '"/>';
+  });
+  out += '<line x1="16" x2="' + (W - 16) + '" y1="' + (base + 14) + '" y2="' + (base + 14) + '" stroke="' + color + '" stroke-width="2" opacity=".6"/>';
   return out;
 }
 
 export function renderInstrumentSvg(inst, opts) {
-  const o = opts || {};
-  const W = o.width || 560, H = o.height || 200;
-  const color = CAT_COLORS[inst.cat] || '#4F7CFF';
-  const glyph = CAT_GLYPHS[inst.cat] || '◆';
-  const data = seriesFor(inst, 56);
-  const mn = Math.min(...data), mx = Math.max(...data);
-  const pad = (mx - mn) * 0.15 || 10;
-  const lo = mn - pad, hi = mx + pad;
-  const X = (i) => 14 + (W - 28) * i / (data.length - 1);
-  const Y = (v) => 12 + (H - 24) * (1 - (v - lo) / (hi - lo));
-  const line = data.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
-  const area = line + ` L${X(data.length - 1).toFixed(1)} ${H - 6} L${X(0).toFixed(1)} ${H - 6} Z`;
-  const last = data[data.length - 1];
-  const endUp = last >= data[0];
-  const gid = 'g' + String(inst.slug).replace(/[^a-z0-9]/gi, '');
-  const dots = [1, 2, 3, 4, 5].map((i) =>
-    `<circle cx="${W - 78 + i * 13}" cy="${H - 18}" r="4" fill="${i <= (inst.risk || 3) ? color : 'rgba(128,128,140,.35)'}" />`
-  ).join('');
-  const ticker = String(inst.ticker || '').slice(0, 10);
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${ticker} illustrative artwork">` +
-    `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">` +
-    `<stop offset="0" stop-color="${color}" stop-opacity=".38"/><stop offset="1" stop-color="${color}" stop-opacity=".02"/></linearGradient></defs>` +
-    `<rect width="${W}" height="${H}" fill="${color}" opacity=".07"/>` +
-    [0.25, 0.5, 0.75].map((f) => `<line x1="14" x2="${W - 14}" y1="${(H * f).toFixed(1)}" y2="${(H * f).toFixed(1)}" stroke="${color}" stroke-opacity=".14" stroke-width="1"/>`).join('') +
-    `<path d="${area}" fill="url(#${gid})"/>` +
-    `<path d="${line}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
-    `<circle cx="${X(data.length - 1).toFixed(1)}" cy="${Y(last).toFixed(1)}" r="4" fill="${color}"/>` +
-    `<text x="18" y="34" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="21" font-weight="800" fill="${color}">${ticker}</text>` +
-    `<text x="18" y="${H - 14}" font-size="15" fill="${color}" opacity=".85">${glyph} ${endUp ? '▲' : '▼'} simulated shape — not a price chart</text>` +
+  var o = opts || {};
+  var W = o.width || 560, H = o.height || 200;
+  var color = CAT_COLORS[inst.cat] || '#4F7CFF';
+  var rng = rngFor(inst);
+  var gid = 'g' + (inst.slug || 'x').replace(/[^a-z0-9]/gi, '') + '-' + (++artSeq);
+  var scene = '';
+  if (inst.cat === 'Stocks') scene = sceneStocks(W, H, color, rng);
+  else if (inst.cat === 'Bonds') scene = sceneCouponLine(W, H, color, rng, false);
+  else if (inst.cat === 'Sukuk') scene = sceneCouponLine(W, H, color, rng, true);
+  else if (inst.cat === 'Mutual Funds & ETFs') scene = sceneDonut(W, H, color, rng);
+  else if (inst.cat === 'Deposits & Money Market') scene = sceneStacks(W, H, color, rng);
+  else if (inst.cat === 'Gold, Commodities & Crypto') scene = sceneIngots(W, H, color, rng, inst.classKey === 'crypto');
+  else scene = sceneStacks(W, H, color, rng);
+  var dots = [1, 2, 3, 4, 5].map(function (i) {
+    return '<circle cx="' + (W - 78 + i * 13) + '" cy="' + (H - 18) + '" r="4" fill="' + (i <= (inst.risk || 3) ? color : 'rgba(128,128,140,.35)') + '"/>';
+  }).join('');
+  var ticker = esc(String(inst.ticker || '').slice(0, 12));
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" role="img" aria-label="' + ticker + ' family artwork (decorative, not market data)">' +
+    '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="' + color + '" stop-opacity=".16"/><stop offset="1" stop-color="' + color + '" stop-opacity=".03"/></linearGradient></defs>' +
+    '<rect width="' + W + '" height="' + H + '" fill="url(#' + gid + ')"/>' +
+    scene +
+    '<text x="18" y="46" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="21" font-weight="800" fill="' + color + '" style="paint-order:stroke;stroke:rgba(0,0,0,.4);stroke-width:3">' + ticker + '</text>' +
+    '<text x="18" y="' + (H - 26) + '" font-size="12" fill="' + color + '" opacity=".85" style="paint-order:stroke;stroke:rgba(0,0,0,.35);stroke-width:2.5">family artwork — decorative, not data</text>' +
     dots +
-    `</svg>`;
+    '</svg>';
 }
 
 export function artSeedCheck(inst) {
-  const a = seriesFor(inst, 8);
-  return Math.min(2, Math.max(0.5, a[7] / a[0]));
+  var rng = rngFor(inst);
+  return rng();
 }
