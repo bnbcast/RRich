@@ -171,8 +171,24 @@ t('parseAllocationRules + feeAdjustedReturn', () => {
   assert.equal(r.weightsByTicker.VOO, 30);
   assert.equal(r.bandPp, 10);
   assert.equal(r.errors.length, 1);
+  assert.equal(r.errors[0].line, 5);
   approx(L.feeAdjustedReturn(0.07, 0.015), (1.07 * 0.985) - 1, 1e-12);
   approx(L.feeAdjustedReturn(0.01, 0.015), 1.01 * 0.985 - 1, 1e-12);
+});
+t('parseAllocationRules v2 syntaxes', () => {
+  const r = L.parseAllocationRules('"IDX30 ETF" target 30% # local core\nVOO: 12,5%\nbbca 20.5\nBAND: 7pp\nRDPU target 0');
+  assert.equal(r.weightsByTicker['IDX30 ETF'], 30);
+  assert.equal(r.weightsByTicker.VOO, 12.5);
+  assert.equal(r.weightsByTicker.BBCA, 20.5);
+  assert.equal(r.bandPp, 7);
+  assert.ok(r.errors.some((e) => e.line === 5), 'zero target flagged with line');
+  const dup = L.parseAllocationRules('BBCA 20%\nBBCA 25%');
+  assert.equal(dup.weightsByTicker.BBCA, 25);
+  assert.deepEqual(dup.duplicates, ['BBCA']);
+  const over = L.parseAllocationRules('BBCA 80%\nVOO 40%');
+  assert.ok(over.errors.some((e) => /total/.test(e.reason)), 'over-100 total flagged');
+  assert.equal(L.parseAllocationRules('').bandPp, 5);
+  assert.equal(L.parseAllocationRules(null), null);
 });
 
 const CAT = D.catalog();
@@ -196,6 +212,7 @@ t('every entry has required finance fields', () => {
     assert.ok(c.risk >= 1 && c.risk <= 5, c.slug + ' risk');
     assert.ok(L.isNum(c.expReturn) && L.isNum(c.vol) && c.vol >= 0, c.slug + ' assumptions');
     assert.ok(Array.isArray(c.specs) && c.specs.length >= 2, c.slug + ' specs');
+    (c.sources || []).forEach((s) => { assert.ok(/^https:\/\//.test(s.url), c.slug + ' source https'); assert.ok(s.label && s.kind, c.slug + ' source label/kind'); });
   });
 });
 t('core count >= 70 and flagship slugs exist', () => {

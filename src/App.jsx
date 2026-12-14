@@ -338,7 +338,7 @@ const HATNOTES = {
   'physical-gold-bar': 'Physical bars carry premiums and buyback spreads. For paper gold exposure, see the Gold Fund.',
   'term-deposit': 'Coverage is conditional on LPS criteria (including recorded-rate limits) — verify current terms before relying on it.'
 };
-const ARTICLE_SECTIONS = [['overview', 'Overview'], ['chart', 'Growth chart'], ['minisim', 'Mini simulator'], ['risks', 'Risks & strengths'], ['suitability', 'Suitability'], ['fees', 'Fees & tax']];
+const ARTICLE_SECTIONS = [['overview', 'Overview'], ['chart', 'Growth chart'], ['minisim', 'Mini simulator'], ['risks', 'Risks & strengths'], ['suitability', 'Suitability'], ['sources', 'Official sources'], ['fees', 'Fees & tax']];
 
 function Article({ slug, onToast }) {
   const c = bySlug.get(slug);
@@ -381,6 +381,7 @@ function Article({ slug, onToast }) {
           <h1 className="article-title">{c.name}</h1>
           <p className="small muted">{SHORT_DISCLAIMER}</p>
           <p className="article-lead">{c.summary}</p>
+          {c.lead && <p style={{ lineHeight: 1.7, color: 'var(--text-2)', fontSize: 15.5 }}>{c.lead}</p>}
 
           <div className="kpi-row">
             <div className="kpi glass"><div className="k">Risk level</div><div className="v">{c.risk}/5</div></div>
@@ -421,6 +422,7 @@ function Article({ slug, onToast }) {
 
           <h2 id="art-risks">How to think about it</h2>
           <p>{c.rationale}</p>
+          {c.how && (<><h3 style={{ fontSize: 16, margin: '18px 0 8px' }}>How it works / what to check</h3><p>{c.how}</p></>)}
           <div className="two-col">
             <div className="mini-card glass"><h3>Potential strengths</h3><ul>{(c.pros || []).map((x, i) => <li key={i}>{x}</li>)}{!(c.pros || []).length && <li>See the rationale above.</li>}</ul></div>
             <div className="mini-card glass"><h3>Key risks</h3><ul>{(c.keyRisks || []).map((x, i) => <li key={i}>{x}</li>)}{!(c.keyRisks || []).length && <li>General market risk applies.</li>}</ul></div>
@@ -429,6 +431,28 @@ function Article({ slug, onToast }) {
           <h2 id="art-suitability">Who this may suit — and who it may not</h2>
           <p>{c.suitableFor}</p>
           <div className="disclaimer" id="art-fees"><b>Fees:</b> {c.feeNote}<br /><b>Tax:</b> {c.taxNote} Verify current treatment, rates, and eligibility with official sources (issuer prospectus, OJK/IDX, tax authority) before acting.</div>
+
+          <div id="art-sources">
+            <h2>Official sources</h2>
+            {(c.sources || []).length ? (c.sources || []).map((s, i) => {
+              let host = '';
+              try { host = new URL(s.url).host; } catch (e) { host = ''; }
+              return (
+                <div className="mini-card glass" key={i} style={{ marginBottom: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <b>{s.label}</b><span className="badge">{s.kind}</span>
+                  </div>
+                  <p className="small muted" style={{ margin: '6px 0 8px' }}>
+                    {host} · {s.status === 'blocked' ? 'Official site — automated checks are blocked (403); open in your browser. ' : 'Fetched successfully. '}Recorded {s.verified}.
+                  </p>
+                  <a href={s.url} target="_blank" rel="noopener noreferrer">Open official source ↗</a>
+                </div>
+              );
+            }) : (
+              <div className="disclaimer">No verified official link recorded yet for this instrument. Check the issuer or regulator directly — RRich never guesses URLs. (Run <span className="mono">npm run verify:sources</span> after curating links.)</div>
+            )}
+            <p className="small muted">Links go to the official publisher only; documents are linked, not republished. Always read the current prospectus/factsheet before acting.</p>
+          </div>
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
             <a className="btn btn-primary" href={'#/studio?add=' + c.slug}>Add to Portfolio Studio</a>
@@ -775,19 +799,58 @@ function makeQuiz(seed) {
       [target, exp * Math.max(1, months - 2), exp * (months + 3), exp * 1], (v) => L.fmtIDR(v),
       `Target = expenses × months = ${months} × ${L.fmtIDR(exp)} = ${L.fmtIDR(target)}. Base it on essentials, not salary.`);
   }
+  const concepts = ['risk-return', 'defensive', 'inflasi', 'inflasi', 'dana-darurat'];
+  qs.forEach((q, i) => { q.concept = concepts[i] || 'risk-return'; });
   return qs;
 }
-function Quiz() {
-  const [seed, setSeed] = useState(42);
+function Quiz({ initialSeed, onMastered, onToast }) {
+  const [seed, setSeed] = useState(() => (initialSeed != null && isFinite(initialSeed) ? Math.floor(initialSeed) : 42));
   const [picked, setPicked] = useState({});
+  const [best, setBest] = useState(null);
+  const [mastered, setMastered] = useState([]);
+  const recordedRef = React.useRef(false);
   const qs = useMemo(() => makeQuiz(seed), [seed]);
   const answered = Object.keys(picked).length;
   const score = qs.reduce((s, q, i) => s + (picked[i] != null && q.options[picked[i]].ok ? 1 : 0), 0);
+  useEffect(() => {
+    recordedRef.current = false;
+    setMastered([]);
+    try {
+      const raw = localStorage.getItem('rrich:learn:v1');
+      const data = raw ? JSON.parse(raw) : {};
+      const b = data.quizBestBySeed ? data.quizBestBySeed[String(seed)] : null;
+      setBest(b == null ? null : b);
+    } catch (e) { setBest(null); }
+  }, [seed]);
+  useEffect(() => {
+    if (answered !== qs.length || recordedRef.current) return;
+    recordedRef.current = true;
+    const correctConcepts = [];
+    qs.forEach((q, i) => { if (picked[i] != null && q.options[picked[i]].ok && !correctConcepts.includes(q.concept)) correctConcepts.push(q.concept); });
+    try {
+      const raw = localStorage.getItem('rrich:learn:v1');
+      const data = raw ? JSON.parse(raw) : {};
+      const doneObj = data.done || {};
+      correctConcepts.forEach((id) => { doneObj[id] = true; });
+      const bySeed = data.quizBestBySeed || {};
+      bySeed[String(seed)] = Math.max(bySeed[String(seed)] || 0, score);
+      const attempts = data.attempts || {};
+      attempts[String(seed)] = (attempts[String(seed)] || 0) + 1;
+      localStorage.setItem('rrich:learn:v1', JSON.stringify({ ...data, done: doneObj, quizBestBySeed: bySeed, attempts }));
+      setBest(bySeed[String(seed)]);
+    } catch (e) { /* ignore */ }
+    setMastered(correctConcepts);
+    if (onMastered) onMastered(correctConcepts);
+  }, [answered, qs, picked, seed, score]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="glass" style={{ padding: 20, marginTop: 22 }} aria-label="Seeded quiz">
       <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, alignItems: 'baseline' }}>
         <h2 style={{ margin: 0, fontSize: 20 }}>Quick Quiz <span className="small muted">(seed #{seed} · answers recomputed from the same logic.js)</span></h2>
         <span style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="btn btn-sm" onClick={() => {
+            const url = location.origin + BASE_URL + 'learn/?quiz=' + seed;
+            if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => onToast && onToast('Quiz link copied (seed ' + seed + ')'));
+          }}>Copy quiz link</button>
           <button type="button" className="btn btn-sm" onClick={() => { setSeed((s) => s + 1); setPicked({}); }}>New seed</button>
           <button type="button" className="btn btn-sm" onClick={() => setPicked({})}>Reset</button>
         </span>
@@ -811,7 +874,8 @@ function Quiz() {
       ))}
       {answered === qs.length && (
         <div className="disclaimer" style={{ marginTop: 14 }} aria-live="polite">
-          <b>Score: {score}/{qs.length}.</b> {score === qs.length ? 'Perfect — the mechanics are yours. Revisit the lessons behind any misses.' : score >= 3 ? 'Solid — review the explanations above for the misses, then try a new seed.' : 'Good start — work through the lessons above, then retry with a new seed.'}
+          <b>Score: {score}/{qs.length}.</b> {best != null ? `Best on seed #${seed}: ${best}/${qs.length}. ` : ''}{score === qs.length ? 'Perfect — the mechanics are yours. Revisit the lessons behind any misses.' : score >= 3 ? 'Solid — review the explanations above for the misses, then try a new seed.' : 'Good start — work through the lessons above, then retry with a new seed.'}
+          {mastered.length > 0 && <><br />Mastered lesson{mastered.length > 1 ? 's' : ''} marked done: {mastered.map((id) => (D.LESSONS.find((l) => l.id === id) || {}).title || id).join(' · ')}. Mastery is never revoked by later attempts.</>}
         </div>
       )}
     </section>
@@ -844,7 +908,7 @@ function LessonDetail({ id }) {
   );
 }
 
-function Learn() {
+function Learn({ query, onToast }) {
   const [done, setDone] = useState(() => {
     try { const raw = localStorage.getItem('rrich:learn:v1'); return raw ? (JSON.parse(raw).done || {}) : {}; } catch (e) { return {}; }
   });
@@ -852,7 +916,19 @@ function Learn() {
     setDone((prev) => {
       const next = { ...prev };
       if (next[id]) delete next[id]; else next[id] = true;
-      try { localStorage.setItem('rrich:learn:v1', JSON.stringify({ done: next })); } catch (e) { /* ignore */ }
+      try {
+        const raw = localStorage.getItem('rrich:learn:v1');
+        const data = raw ? JSON.parse(raw) : {};
+        localStorage.setItem('rrich:learn:v1', JSON.stringify({ ...data, done: next }));
+      } catch (e) { /* ignore */ }
+      return next;
+    });
+  };
+  const applyMastery = (ids) => {
+    if (!ids || !ids.length) return;
+    setDone((prev) => {
+      const next = { ...prev };
+      ids.forEach((id) => { next[id] = true; });
       return next;
     });
   };
@@ -891,7 +967,7 @@ function Learn() {
         ))}
       </div>
 
-      <Quiz />
+      <Quiz initialSeed={query && query.quiz != null ? parseInt(query.quiz, 10) : undefined} onMastered={applyMastery} onToast={onToast} />
 
       <div className="sec-head"><h2>Guided Projects</h2><span className="sub">Hands-on builds in Studio and Calculators</span></div>
       <div className="card-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
@@ -1041,7 +1117,7 @@ export default function App() {
             </Suspense>
           )}
           {section === 'tools' && <Tools query={{ ...route.query, t: route.query.t || route.parts[1] }} />}
-          {section === 'learn' && (route.parts[1] ? <LessonDetail id={route.parts[1]} /> : <Learn />)}
+          {section === 'learn' && (route.parts[1] ? <LessonDetail id={route.parts[1]} /> : <Learn query={route.query} onToast={setToast} />)}
           {section === 'about' && <About />}
           {!['', 'explore', 'i', 'studio', 'tools', 'learn', 'about'].includes(section) && (
             <div className="chart-empty"><h2>Page not found</h2><p>That page does not exist in RRich.</p><a className="btn btn-primary" href="#/">Go home</a></div>

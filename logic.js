@@ -515,17 +515,47 @@
   }
   function parseAllocationRules(text) {
     if (typeof text !== 'string') return null;
-    var weights = {}, bandPp = 5, errors = [], lines = text.split(/\r?\n/);
-    lines.forEach(function (raw) {
-      var line = raw.trim();
+    var weights = {}, bandPp = 5, errors = [], duplicates = [], lines = text.split(/\r?\n/);
+    function num(s) { return parseFloat(String(s).replace(',', '.')); }
+    function stripComment(line) {
+      var inQ = false, i;
+      for (i = 0; i < line.length - 1; i++) {
+        if (line[i] === '"') inQ = !inQ;
+        if (!inQ && line[i] === ' ' && line[i + 1] === '#') return line.slice(0, i);
+      }
+      return line;
+    }
+    lines.forEach(function (raw, idx) {
+      var lineNo = idx + 1;
+      var line = stripComment(raw.trim()).trim();
       if (!line || line[0] === '#') return;
-      var mBand = line.match(/^band\s+(\d+(?:\.\d+)?)\s*(?:pp|%)?$/i);
-      if (mBand) { bandPp = parseFloat(mBand[1]); return; }
-      var m = line.match(/^([A-Za-z0-9.\-]{1,12})\s+(?:target\s+)?(\d+(?:\.\d+)?)\s*%?$/);
-      if (m) { weights[m[1].toUpperCase()] = parseFloat(m[2]); return; }
-      errors.push(line);
+      var mBand = line.match(/^band\s*:?\s+(\d+(?:[.,]\d+)?)\s*(?:pp|%)?$/i);
+      if (mBand) {
+        var bv = num(mBand[1]);
+        if (bv < 0 || bv > 100) errors.push({ line: lineNo, text: raw.trim(), reason: 'band must be between 0 and 100', hint: 'Try: band 5pp' });
+        else bandPp = bv;
+        return;
+      }
+      var m = line.match(/^(?:([A-Za-z0-9.\-]{1,12})|"([^"]{1,40})")\s*:?\s*(?:target\s*:?\s*)?(\d+(?:[.,]\d+)?)\s*%?$/i);
+      if (m) {
+        var ticker = (m[1] || m[2]).toUpperCase(), val = num(m[3]);
+        if (!(val > 0) || val > 100) {
+          errors.push({ line: lineNo, text: raw.trim(), reason: 'percentage must be above 0 and at most 100', hint: 'Try: ' + ticker + ' target 20%' });
+          return;
+        }
+        if (weights[ticker] != null) {
+          duplicates.push(ticker);
+          errors.push({ line: lineNo, text: raw.trim(), reason: ticker + ' appears twice — keeping the last value', hint: 'Remove one of the ' + ticker + ' lines' });
+        }
+        weights[ticker] = val;
+        return;
+      }
+      errors.push({ line: lineNo, text: raw.trim(), reason: 'could not parse this line', hint: 'Use: TICKER target 20%  (or TICKER: 20%, or "IDX30 ETF" 30%)' });
     });
-    return { weightsByTicker: weights, bandPp: bandPp, errors: errors };
+    var total = 0;
+    Object.keys(weights).forEach(function (k) { total += weights[k]; });
+    if (total > 100.0001) errors.push({ line: 0, text: '', reason: 'targets total ' + total.toFixed(1) + '% (>100%)', hint: 'Reduce somewhere by ' + (total - 100).toFixed(1) + 'pp' });
+    return { weightsByTicker: weights, bandPp: bandPp, errors: errors, duplicates: duplicates, totalPct: total };
   }
   function feeAdjustedReturn(grossReturn, annualFee) {
     if (!isNum(grossReturn) || !isNum(annualFee)) return null;

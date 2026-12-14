@@ -114,6 +114,19 @@ function csvCell(v) {
 }
 function nowTime() { try { return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch (e) { return ''; } }
 function trunc(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function loadWidth(key, def, lo, hi) {
+  try {
+    const v = parseInt(localStorage.getItem(key), 10);
+    if (isFinite(v)) return Math.max(lo, Math.min(hi, v));
+  } catch (e) { /* ignore */ }
+  return def;
+}
+const RULE_TEMPLATES = [
+  { id: 'balanced', label: 'Balanced starter', code: '# Balanced starter\n"IDX30 ETF" target 30%\nRDPT target 25%\nRDS-G target 15%\nRDPU target 15%\nRD-EMAS target 10%\nSR target 5%\nband 5pp' },
+  { id: 'sleepwell', label: 'Sleep-well / emergency first', code: '# Cash first, growth second\nRDPU target 50%\nRDPT target 30%\nRDS target 20%\nband 5pp' },
+  { id: 'lazyglobal', label: 'Lazy global', code: '# One global core\nVOO target 35%\nVXUS target 15%\nRDS target 30%\nRD-EMAS target 10%\nRDPU target 10%\nband 5pp' },
+  { id: 'preservation', label: 'Preservation', code: '# Preservation\nRDPU target 35%\nTD target 35%\nFR target 20%\nRD-EMAS target 10%\nband 3pp' }
+];
 
 export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
   const init = useMemo(() => initialState(query || {}, bySlug), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -140,6 +153,11 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(2);
   const [scenarioId, setScenarioId] = useState('');
+  const [leftW, setLeftW] = useState(() => loadWidth('rrich:studio-left-w', 264, 210, 360));
+  const [rightW, setRightW] = useState(() => loadWidth('rrich:studio-right-w', 310, 260, 460));
+  const [sheetOpen, setSheetOpen] = useState('');
+  const [ruleTemplateId, setRuleTemplateId] = useState('balanced');
+  const rulesGutterRef = useRef(null);
   const [dockTab, setDockTab] = useState('plot');
   const [savedAt, setSavedAt] = useState('');
   const [logEntries, setLogEntries] = useState(() => [{ t: nowTime(), msg: 'Portfolio Studio ready — drag nodes, click a right pin then a left pin to link correlations.' }]);
@@ -218,6 +236,17 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
   }, [stats, amount, years]);
   // Full band is always shown; the playhead marker advances with simYear.
   const bandSliced = band;
+  const parsedPreview = useMemo(() => L.parseAllocationRules(rulesText), [rulesText]);
+  const previewMatched = useMemo(() => {
+    if (!parsedPreview) return [];
+    const tickers = new Set(resolved.map((h) => h.inst.ticker.toUpperCase()));
+    return Object.keys(parsedPreview.weightsByTicker).filter((t) => tickers.has(t));
+  }, [parsedPreview, holdings]); // eslint-disable-line react-hooks/exhaustive-deps
+  const previewUnknown = useMemo(() => {
+    if (!parsedPreview) return [];
+    const tickers = new Set(resolved.map((h) => h.inst.ticker.toUpperCase()));
+    return Object.keys(parsedPreview.weightsByTicker).filter((t) => !tickers.has(t));
+  }, [parsedPreview, holdings]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!playing) return;
@@ -335,7 +364,10 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
   function applyRules() {
     const parsed = L.parseAllocationRules(rulesText);
     setBandPp(parsed.bandPp);
-    setRulesErrors(parsed.errors);
+    const holdingTickers = new Set(resolved.map((h) => h.inst.ticker.toUpperCase()));
+    const unknownTickers = Object.keys(parsed.weightsByTicker).filter((t) => !holdingTickers.has(t));
+    const allErrors = parsed.errors.concat(unknownTickers.map((t) => ({ line: 0, text: t, reason: t + ' is not in your current holdings', hint: 'Add it from the Library first, or fix the spelling' })));
+    setRulesErrors(allErrors);
     const byTicker = {};
     catalog.forEach((c) => { if (c.core) byTicker[c.ticker.toUpperCase()] = c.slug; });
     const matched = holdings.filter((h) => { const inst = bySlug.get(h.slug); return inst && parsed.weightsByTicker[inst.ticker.toUpperCase()] != null; });
@@ -402,6 +434,43 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
     else toast(url);
   }
   function fitView() { setCam({ x: 0, y: 0, k: 1 }); toast('View reset'); }
+  function persistWidth(side, v) {
+    try { localStorage.setItem(side === 'left' ? 'rrich:studio-left-w' : 'rrich:studio-right-w', String(Math.round(v))); } catch (e) { /* ignore */ }
+  }
+  function startResize(side, e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = side === 'left' ? leftW : rightW;
+    const isLeft = side === 'left';
+    const onMove = (ev) => {
+      const delta = ev.clientX - startX;
+      const next = isLeft ? startW + delta : startW - delta;
+      const clamped = isLeft ? Math.max(210, Math.min(360, next)) : Math.max(260, Math.min(460, next));
+      if (isLeft) setLeftW(clamped); else setRightW(clamped);
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      document.body.style.cursor = '';
+      persistWidth(side, isLeft ? leftWRef.current : rightWRef.current);
+    };
+    document.body.style.cursor = 'col-resize';
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+  const leftWRef = useRef(leftW); leftWRef.current = leftW;
+  const rightWRef = useRef(rightW); rightWRef.current = rightW;
+  function resizeKey(side, e) {
+    const step = e.shiftKey ? 24 : 8;
+    let d = 0;
+    if (e.key === 'ArrowLeft') d = -step;
+    else if (e.key === 'ArrowRight') d = step;
+    else return;
+    e.preventDefault();
+    if (side === 'left') { const v = Math.max(210, Math.min(360, leftW + d)); setLeftW(v); persistWidth('left', v); }
+    else { const v = Math.max(260, Math.min(460, rightW - d)); setRightW(v); persistWidth('right', v); }
+  }
 
   /* ---------- canvas geometry ---------- */
   function svgPoint(e) {
@@ -523,6 +592,8 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
         <button type="button" className="btn btn-sm" onClick={doUndo} disabled={!canUndo} aria-label="Undo (Control Z)">↩ Undo</button>
         <button type="button" className="btn btn-sm" onClick={doRedo} disabled={!canRedo} aria-label="Redo (Control Shift Z)">↪ Redo</button>
         <button type="button" className="btn btn-sm" onClick={fitView} aria-label="Reset canvas view">⌖ Fit</button>
+        <button type="button" className="btn btn-sm mobile-only" onClick={() => setSheetOpen(sheetOpen === 'palette' ? '' : 'palette')} aria-label="Toggle instrument library sheet">Library</button>
+        <button type="button" className="btn btn-sm mobile-only" onClick={() => setSheetOpen(sheetOpen === 'inspector' ? '' : 'inspector')} aria-label="Toggle inspector sheet">Inspector</button>
         <span style={{ flex: 1 }} />
         <input ref={fileRef} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={importJsonFile} aria-label="Import portfolio JSON file" />
         <button type="button" className="btn btn-sm" onClick={() => fileRef.current && fileRef.current.click()}>Import JSON</button>
@@ -533,8 +604,11 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
       {presetId && (() => { const p = D.PRESETS.find((x) => x.id === presetId); return p ? <p className="muted small" style={{ margin: '10px 0 0' }}><b>{p.title}</b> ({p.riskLabel}) — {p.desc}</p> : null; })()}
       {pendingFrom && <p className="small" style={{ margin: '10px 0 0', color: 'var(--accent)' }} aria-live="polite">Linking from {(bySlug.get(pendingFrom) || {}).ticker}… click a left pin on another holding (or press Esc via canvas click).</p>}
 
-      <div className="studio3">
-        <aside className="palette glass" aria-label="Instrument palette">
+      <div className="studio3" style={{ '--left-w': leftW + 'px', '--right-w': rightW + 'px' }}>
+        <aside className={'palette glass' + (sheetOpen === 'palette' ? ' sheet-open' : ' sheet-hidden')} aria-label="Instrument palette">
+          <div className="mobile-only" style={{ justifyContent: 'flex-end', marginBottom: 8 }}>
+            <button type="button" className="icon-btn" onClick={() => setSheetOpen('')} aria-label="Close library sheet">×</button>
+          </div>
           <div className="tab-row" role="tablist" aria-label="Palette tabs">
             <button type="button" role="tab" aria-selected={palTab === 'library'} className={'tab-btn' + (palTab === 'library' ? ' on' : '')} onClick={() => setPalTab('library')}>Library</button>
             <button type="button" role="tab" aria-selected={palTab === 'holdings'} className={'tab-btn' + (palTab === 'holdings' ? ' on' : '')} onClick={() => setPalTab('holdings')}>Holdings ({resolved.length})</button>
@@ -578,7 +652,9 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
           )}
         </aside>
 
-        <div style={{ minWidth: 0 }}>
+        <div className="dock-resizer" role="separator" aria-orientation="vertical" aria-label="Resize library panel" tabIndex={0}
+          onPointerDown={(e) => startResize('left', e)} onKeyDown={(e) => resizeKey('left', e)} />
+        <div className="center-col" style={{ minWidth: 0 }}>
           <section className="panel glass canvas-wrap" aria-label="Portfolio canvas">
             <svg ref={svgRef} viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="canvas-svg" role="group"
               aria-label="Portfolio canvas. Drag holding cards to arrange them. Click a right pin then a left pin to link correlation. Arrow keys move the selected node."
@@ -698,11 +774,51 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
                     Allocation-as-code (sketch analogue). One holding per line: <span className="mono">TICKER target 20%</span> · <span className="mono">band 5pp</span> for the drift band ·
                     lines starting with <span className="mono">#</span> are comments. Apply sets matched tickers to their targets; the remainder is shared by the rest proportionally.
                   </p>
-                  <textarea className="rules-area" value={rulesText} onChange={(e) => setRulesText(e.target.value)} aria-label="Allocation rules editor" spellCheck={false} />
-                  {rulesErrors.length > 0 && <p className="neg small" aria-live="polite">Unparsed lines: {rulesErrors.join(' · ')}</p>}
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, alignItems: 'center' }}>
+                    <label className="small muted" htmlFor="rule-tpl">Template</label>
+                    <select id="rule-tpl" className="sel" value={ruleTemplateId} onChange={(e) => setRuleTemplateId(e.target.value)} aria-label="Rules template">
+                      {RULE_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                    </select>
+                    <button type="button" className="btn btn-sm" onClick={() => { const t = RULE_TEMPLATES.find((x) => x.id === ruleTemplateId); if (t) { setRulesText(t.code); setRulesErrors([]); addLog('Rules template loaded: ' + t.label); } }}>Load template</button>
+                    <span className="small muted">Educational illustrative allocations — not recommendations or auto-trading.</span>
+                  </div>
+                  <div className="rules-editor">
+                    <div className="rules-gutter" ref={rulesGutterRef} aria-hidden="true">
+                      {rulesText.split('\n').map((_, i) => {
+                        const hasErr = parsedPreview && parsedPreview.errors.some((e) => e.line === i + 1);
+                        return <div key={i} className={hasErr ? 'gutter-err' : ''}>{i + 1}</div>;
+                      })}
+                    </div>
+                    <textarea className="rules-area" value={rulesText} spellCheck={false}
+                      onChange={(e) => setRulesText(e.target.value)}
+                      onScroll={(e) => { if (rulesGutterRef.current) rulesGutterRef.current.scrollTop = e.currentTarget.scrollTop; }}
+                      aria-label="Allocation rules editor. One ticker target per line, for example BBCA target 20 percent." />
+                  </div>
+                  {parsedPreview && (
+                    <div className="rules-preview" aria-live="polite">
+                      <span className="muted">Preview: </span>
+                      <b>{previewMatched.length}</b> holding{previewMatched.length === 1 ? '' : 's'} matched · targets total <b>{parsedPreview.totalPct.toFixed(1)}%</b> · band <b>±{parsedPreview.bandPp}pp</b>
+                      {previewUnknown.length > 0 && <span className="neg"> · not in portfolio: {previewUnknown.join(', ')}</span>}
+                      {parsedPreview.duplicates.length > 0 && <span className="neg"> · duplicate lines: {parsedPreview.duplicates.join(', ')}</span>}
+                    </div>
+                  )}
+                  {(rulesErrors.length > 0 || (parsedPreview && parsedPreview.errors.length > 0)) && (
+                    <div className="neg small" role="alert" style={{ marginTop: 8, lineHeight: 1.6 }}>
+                      {(rulesErrors.length ? rulesErrors : parsedPreview.errors).map((e, i) => (
+                        <div key={i}>{e.line ? 'Line ' + e.line + ': ' : ''}{e.text ? '"' + e.text + '" — ' : ''}{e.reason}{e.hint ? ' · ' + e.hint : ''}</div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="insert-chips" aria-label="Insert holding into rules">
+                    {resolved.map((h) => (
+                      <button key={h.slug} type="button" onClick={() => setRulesText((prev) => prev.replace(/\s*$/, '') + '\n' + h.inst.ticker + ' target ' + Math.round(h.weight) + '%')}
+                        aria-label={'Insert ' + h.inst.ticker + ' rule line'}>+ {h.inst.ticker}</button>
+                    ))}
+                  </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                     <button type="button" className="btn btn-sm btn-primary" onClick={applyRules}>▶ Apply rules</button>
                     <button type="button" className="btn btn-sm" onClick={() => { setRulesText(rulesTextFor(holdings, bySlug)); setRulesErrors([]); }}>Regenerate from holdings</button>
+                    <span className="small muted" style={{ alignSelf: 'center' }}>Syntax: <span className="mono">TICKER target 20%</span> · <span className="mono">TICKER: 20%</span> · <span className="mono">"IDX30 ETF" 30%</span> · <span className="mono">band 5pp</span> · <span className="mono"># comments</span> · comma decimals accepted (12,5%)</span>
                   </div>
                 </div>
               )}
@@ -740,8 +856,13 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
           </section>
         </div>
 
-        <aside className="panel glass" aria-label="Inspector">
-          <h3>Inspector</h3>
+        <div className="dock-resizer" role="separator" aria-orientation="vertical" aria-label="Resize inspector panel" tabIndex={0}
+          onPointerDown={(e) => startResize('right', e)} onKeyDown={(e) => resizeKey('right', e)} />
+        <aside className={'panel glass inspector-panel' + (sheetOpen === 'inspector' ? ' sheet-open' : ' sheet-hidden')} aria-label="Inspector">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h3 style={{ margin: 0 }}>Inspector</h3>
+            <button type="button" className="icon-btn mobile-only" onClick={() => setSheetOpen('')} aria-label="Close inspector sheet">×</button>
+          </div>
           {selected ? (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

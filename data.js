@@ -21,6 +21,7 @@
     o.pros = o.pros || [];
     o.suitableFor = o.suitableFor || '';
     o.horizon = o.horizon || 'Long term (5y+)';
+    o.sources = o.sources || [];
     o.feeNote = o.feeNote || 'Check the official prospectus/fees.';
     o.taxNote = 'Tax treatment varies — check the official source.';
     return o;
@@ -81,6 +82,48 @@
     inst({ slug: 'ethereum-eth', ticker: 'ETH', name: 'Ethereum', cat: 'Gold, Commodities & Crypto', classKey: 'crypto', sector: 'Crypto · Spot', market: 'Crypto exchanges', currency: 'USD', risk: 5, expReturn: 0.10, vol: 0.75, summary: 'Smart-contract platform asset with staking and DeFi ecosystem exposure.', rationale: 'Same custody/volatility warnings as BTC, plus protocol/smart-contract risk.', keyRisks: ['Extreme volatility', 'Smart-contract/protocol risk', 'Custody loss irreversible'], pros: ['Programmable money ecosystem', 'Staking yield potential (variable)'], suitableFor: 'Explicit speculation only.', specs: [['Custody', 'Exchange or self-custody'], ['Volatility', 'Extreme (illustrative 75%)'], ['Portfolio role', 'Speculative satellite']] })
   ];
 
+  /* ---- Deeper article content for flagship core instruments ---- */
+  var CONTENT = {
+    bbca: { lead: 'Bank Central Asia is the archetype Indonesian private bank: a huge low-cost deposit base funding lending, payments, and wealth services. It is the stock beginners most often confuse with a savings account — it is not one; it is equity.', how: 'How it works: deposits fund loans; earnings come from net interest margin plus fees. What to check in the annual report: loan growth quality (NPL ratio), CASA share of deposits, and how much of profit is fee income vs credit spread.' },
+    voo: { lead: 'VOO holds roughly 500 large US companies in market-cap proportions, rebalanced as the index changes. You buy the US large-cap economy in one ticker — including its current concentration in technology mega-caps.', how: 'What to check: the factsheet expense ratio, the top-10 holdings weight (concentration), and how much of your return will come from USD/IDR moves rather than US stocks themselves.' },
+    qqq: { lead: 'QQQ tracks the Nasdaq-100, which excludes financials and tilts heavily to technology and growth. Same country as VOO, very different risk shape.', how: 'What to check: sector weights vs VOO, and whether a growth tilt fits your horizon — this fund can fall further and faster in growth sell-offs.' },
+    vxus: { lead: 'VXUS holds thousands of companies outside the US across developed and emerging markets. It is the geographic diversifier most US-heavy portfolios are missing.', how: 'What to check: emerging-market weight, withholding-tax drag inside the fund, and currency mix — returns arrive in USD but the underlying FX risks are global.' },
+    schd: { lead: 'SCHD screens US dividend payers by yield and quality ratios (debt, ROE, dividend sustainability). The screen tilts it toward value sectors like energy and staples.', how: 'What to check: distribution history (dividends can be cut), sector concentration, and whether market price is at a premium or discount to NAV.' },
+    nvda: { lead: 'NVIDIA designs GPUs and AI accelerators; its fortunes are tied to hyperscaler data-center capex. Few stocks in history have repriced this fast in both directions.', how: 'What to check: data-center revenue concentration, customer capex guidance, gross margin sustainability, and export-control exposure — then size it like the satellite it is.' },
+    'indonesia-government-bond': { lead: 'An FR bond is a loan to the Republic of Indonesia in rupiah: fixed semiannual coupons and principal at maturity, tradable in the secondary market before then.', how: 'How it works: if you hold to maturity you receive the promised cash flows (in nominal IDR). If you sell early, price is set by prevailing yields — longer tenor means bigger price swings. What to check: coupon, maturity, and clean vs dirty price in the official series terms.' },
+    'retail-government-bond': { lead: 'ORI/SR retail bonds bring sovereign bonds to small investors from about Rp1 million, usually with monthly coupons. Offering terms (tradable or not, tenor, coupon) change with each series.', how: 'What to check first in any series prospectus: is it tradable, what is the early-redemption facility (if any), and the exact coupon schedule. Hold-to-maturity thinking applies.' },
+    'sukuk-retail-sr': { lead: 'SR sukuk pays fixed imbal hasil funded by returns on underlying state assets (ijara/wakalah structure per prospectus) and can be sold on the secondary market.', how: 'What to check: tradability is an exit option, not a par guarantee — early sale price can be below par. Verify akad, coupon dates, and minimums in the series prospectus.' },
+    'sukuk-retail-st': { lead: 'ST sukuk is non-tradable with a floating imbal hasil (BI rate referenced) subject to a guaranteed floor, plus a limited early-redemption facility after about a year.', how: 'What to check: the floor is a minimum, not a fixed rate; early redemption is capped and windowed. This is a hold-to-maturity instrument — only buy with money you will not need mid-tenor.' },
+    'corporate-bond': { lead: 'A corporate bond exchanges a promised coupon for credit risk: the issuer may downgrade or default. Yield over government bonds is the market price of that risk.', how: 'What to check: rating (AAA strongest; BBB lowest investment grade; BB and below speculative), tenor vs rating (long + low-rated compounds risk), and the spread over SBN. A high coupon is compensation, not safety.' },
+    'term-deposit': { lead: 'A term deposit locks money at a bank for a fixed tenor at a contractual rate. Maturity value is predictable before tax and penalties — if you do not withdraw early.', how: 'What to check: LPS eligibility is conditional — the recorded rate must meet criteria and coverage is capped per depositor per bank (verify current LPS terms; do not assume). Early withdrawal usually forfeits interest.' },
+    'money-market-fund': { lead: 'An RDPU pools short-term instruments (deposits, money-market paper) into fund units priced daily. It feels like a savings account but legally it is a fund.', how: 'What to check: expense ratio, portfolio maturity, and settlement time. Remember: fund units are not LPS-guaranteed deposits. Suitable for liquid buffers, not as a guaranteed vault.' },
+    'id-bond-fund': { lead: 'An RDPT holds a diversified Indonesian bond portfolio professionally managed, with daily NAV. It spares you picking series and maturities yourself.', how: 'What to check: duration (price sensitivity), gov-vs-corporate mix, credit quality, and fees. NAV falls when yields rise — it is not a deposit substitute.' },
+    'idx30-etf': { lead: 'An IDX30-style ETF is a listed basket of 30 liquid Indonesian companies. Unlike an open-end index fund, it trades intraday and its market price can sit above or below NAV.', how: 'What to check: premium/discount to NAV before buying, bid-ask spread, and the 1-lot (100 shares) minimum. Prefer limit orders over market orders in thin moments.' },
+    'gold-fund': { lead: 'A gold fund gives gold-price exposure in rupiah without storing bars: your return is spot gold in USD translated to IDR, minus fund costs and tracking difference.', how: 'What to check: how the fund holds gold (physical-backed vs linked), tracking difference vs spot, and expense ratio. Gold can fall for years at a time — there is no coupon cushion.' },
+    'physical-gold-bar': { lead: 'Physical gold is the doomsday/diversifier asset: no counterparty, but a certain haircut. You buy at spot plus premium and sell back at a buyback price — that spread is an instant paper loss.', how: 'What to check: premium per gram by size (small bars are far pricier per gram), certified refiner/assayer, and secure storage. Compare total cost vs a gold fund before choosing form over convenience.' },
+    'bitcoin-btc': { lead: 'Bitcoin is a scarce-supply digital asset traded 24/7. Its return drivers are liquidity, sentiment, and adoption cycles — there is no cash flow to anchor value.', how: 'What to check first is custody, not price: exchange balances carry counterparty risk; self-custody carries irreversible key-loss risk. Size it as money you can afford to lose entirely.' },
+    'ethereum-eth': { lead: 'Ethereum is a programmable settlement network whose asset captures fee/staking economics. It adds protocol and smart-contract risk on top of crypto volatility.', how: 'What to check: custody route, staking lock-ups/slashing if used via services, and protocol upgrade risk. Staking rewards are variable — not interest, and never guaranteed.' },
+    'target-retirement-fund': { lead: 'A target-date fund automatically shifts from equity-heavy to bond-heavy as the target year approaches. It is automation, not magic: you still choose the date and pay fees.', how: 'What to check: the actual glidepath (equity % today vs at target year), total fees, and whether the fund targets the retirement date or goes "through" it. Compare against a DIY two-fund mix once a year.' },
+    goto: { lead: 'GoTo combines mobility, food delivery, and e-commerce into one super-app group. The investment debate is about the path to sustainable profitability, not current earnings.', how: 'What to check: contribution margin trends per vertical, cash burn vs funding, and competitive intensity. Treat any position as venture-style satellite exposure.' }
+  };
+  CORE.forEach(function (c) {
+    var extra = CONTENT[c.slug];
+    if (extra) { c.lead = extra.lead; c.how = extra.how; }
+  });
+
+  /* Verified official sources — only URLs fetched successfully on the recorded date
+     (plus IDX recorded as bot-blocked). Never pattern-generate per-ticker URLs. */
+  var SRC = function (label, url, kind, status) { return { label: label, url: url, kind: kind, status: status || 'live', verified: '2026-12-14' }; };
+  var SOURCES = {
+    aapl: [SRC('Apple Investor Relations', 'https://www.apple.com/investor/', 'issuer-IR')],
+    msft: [SRC('Microsoft Investor Relations', 'https://www.microsoft.com/en-us/Investor', 'issuer-IR')],
+    amzn: [SRC('Amazon Investor Relations', 'https://ir.aboutamazon.com/', 'issuer-IR')],
+    googl: [SRC('Alphabet Investor Relations', 'https://abc.xyz/investor/', 'issuer-IR')],
+    nvda: [SRC('NVIDIA Investor Relations', 'https://investor.nvidia.com/', 'issuer-IR')]
+  };
+  var IDX_SRC = SRC('Indonesia Stock Exchange (IDX)', 'https://www.idx.co.id/', 'exchange', 'blocked');
+  var OJK_SRC = SRC('OJK — Financial Services Authority', 'https://www.ojk.go.id/', 'regulator');
+
   /* ---- Additional curated stocks (concise core articles, sector-templated) ---- */
   var IDX_EXTRA = [
     ['BBNI', 'Bank Negara Indonesia', 'Financials · Banks', 3, 0.27, 0.11], ['BBTN', 'Bank Tabungan Negara', 'Financials · Banks', 3, 0.30, 0.11],
@@ -107,10 +150,17 @@
   function pushExtraStock(row, market, currency, classKey) {
     var tk = row[0], nm = row[1], sector = row[2];
     var isFin = sector.indexOf('Financials') === 0;
+    var howText = isFin
+      ? 'What to check in the annual report: loan/deposit growth quality, NPL and coverage, fee-income share, and capital buffers. Bank earnings swing with the credit cycle.'
+      : (sector.indexOf('Energy') === 0 || sector.indexOf('Materials') === 0
+        ? 'What to check: commodity price exposure, position on the cost curve, capex/project execution, and hedging policy. Earnings follow the commodity cycle, not the calendar.'
+        : 'What to check: revenue segment mix, margin trend vs sector peers, balance-sheet leverage, and governance (controlling shareholder, related-party transactions).');
     CORE.push(inst({
       slug: tk.toLowerCase(), ticker: tk, name: nm, cat: 'Stocks', classKey: classKey, sector: sector,
       market: market, currency: currency, risk: row[3], expReturn: row[5], vol: row[4],
       summary: nm + ' (' + tk + ') — ' + sector + ' company listed on ' + market + '. Illustrative long-run assumptions; single-stock risk applies in full.',
+      lead: nm + ' operates in the ' + sector + ' sector and is listed on ' + market + ' (currency ' + currency + '). This concise core article records its category, indicative risk/volatility archetype, and key single-stock warnings; the annual report and IDX disclosures are the authoritative documents.',
+      how: howText,
       rationale: isFin
         ? 'Bank/payment economics tied to credit and transaction volumes; earnings swing with the financial cycle.'
         : 'Sector-cycle exposure drives earnings dispersion; position sizing — not name familiarity — controls single-stock risk.',
@@ -122,6 +172,13 @@
   }
   IDX_EXTRA.forEach(function (r) { pushExtraStock(r, 'IDX', 'IDR', 'equityID'); });
   US_EXTRA.forEach(function (r) { pushExtraStock(r, 'Nasdaq/NYSE', 'USD', 'equityUS'); });
+
+  CORE.forEach(function (c) {
+    if (SOURCES[c.slug]) c.sources = SOURCES[c.slug];
+    else if (c.market === 'IDX') c.sources = [IDX_SRC];
+    else if (c.currency === 'IDR' && (c.cat === 'Bonds' || c.cat === 'Sukuk' || c.cat === 'Mutual Funds & ETFs' || c.cat === 'Deposits & Money Market')) c.sources = [OJK_SRC];
+    else c.sources = [];
+  });
 
   function cloneVariant(family, slug, name, patch, deltaSpecs) {
     var v = {};

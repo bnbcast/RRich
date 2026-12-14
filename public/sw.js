@@ -4,7 +4,7 @@
 var RRICH_VERSION = '0.1.0';
 var SHELL_CACHE = 'rrich-shell-' + RRICH_VERSION;
 var ASSET_CACHE = 'rrich-assets-' + RRICH_VERSION;
-var SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './favicon.svg'];
+var SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './favicon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(

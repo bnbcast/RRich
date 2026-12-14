@@ -358,3 +358,29 @@ table.data-table th { color: var(--text-2); font-size: 12px; text-transform: upp
   .btn, .chip, select.sel, input.txt-in { min-height: 44px; }
   input[type="range"] { min-height: 48px; }
 }
+
+/* ---------- v3: resizable docks, mobile sheets, rules editor ---------- */
+.studio3 { display: flex; align-items: flex-start; }
+.studio3 > .palette { flex: 0 0 var(--left-w, 264px); min-width: 0; }
+.studio3 > .inspector-panel { flex: 0 0 var(--right-w, 310px); min-width: 0; }
+.studio3 > .center-col { flex: 1 1 auto; min-width: 0; }
+.dock-resizer { flex: 0 0 12px; align-self: stretch; cursor: col-resize; touch-action: none; border-radius: 6px; position: relative; min-height: 200px; }
+.dock-resizer::after { content: ''; position: absolute; inset: 0 5px; background: var(--border-strong); border-radius: 3px; opacity: .45; }
+.dock-resizer:hover::after, .dock-resizer:active::after, .dock-resizer:focus-visible::after { background: var(--accent); opacity: 1; }
+.mobile-only { display: none !important; }
+.rules-editor { display: flex; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); overflow: hidden; }
+.rules-gutter { padding: 12px 8px; text-align: right; font-family: var(--mono); font-size: 13px; line-height: 1.6; color: var(--text-3); border-right: 1px solid var(--border); overflow: hidden; user-select: none; min-width: 42px; flex: 0 0 auto; }
+.rules-gutter .gutter-err { color: var(--loss); font-weight: 800; }
+.rules-editor .rules-area { flex: 1; border: 0; border-radius: 0; background: transparent; min-width: 0; }
+.rules-preview { font-size: 12.5px; line-height: 1.6; margin-top: 8px; }
+.insert-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.insert-chips button { font-family: var(--mono); font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-3); color: var(--text); min-height: 36px; }
+@media (max-width: 1180px) {
+  .studio3 { flex-direction: column; }
+  .studio3 > .palette, .studio3 > .inspector-panel { flex: 1 1 auto; width: 100%; }
+  .dock-resizer { display: none; }
+  .mobile-only { display: inline-flex !important; }
+  .palette.sheet-hidden, .inspector-panel.sheet-hidden { display: none; }
+  .palette.sheet-open { display: block; position: fixed; top: 0; left: 0; bottom: 0; width: min(86vw, 340px); z-index: 80; overflow-y: auto; border-radius: 0 16px 16px 0; }
+  .inspector-panel.sheet-open { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-height: 72dvh; overflow-y: auto; z-index: 80; border-radius: 16px 16px 0 0; }
+}
