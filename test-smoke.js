@@ -198,7 +198,7 @@ t('parseAllocationRules v2 syntaxes', () => {
 });
 
 const CAT = D.catalog();
-t('catalog size >= 6000', () => assert.ok(CAT.length >= 6000, 'size=' + CAT.length));
+t('catalog size >= 12000', () => assert.ok(CAT.length >= 12000, 'size=' + CAT.length));
 t('catalog slugs unique + well-formed', () => {
   const seen = new Set();
   CAT.forEach((c) => {
@@ -221,9 +221,9 @@ t('every entry has required finance fields', () => {
     (c.sources || []).forEach((s) => { assert.ok(/^https:\/\//.test(s.url), c.slug + ' source https'); assert.ok(s.label && s.kind, c.slug + ' source label/kind'); });
   });
 });
-t('core count >= 180 and flagship slugs exist', () => {
+t('core count >= 300 and flagship slugs exist', () => {
   const cores = CAT.filter((c) => c.core);
-  assert.ok(cores.length >= 180, 'cores=' + cores.length);
+  assert.ok(cores.length >= 300, 'cores=' + cores.length);
   ['bbca', 'voo', 'indonesia-government-bond', 'money-market-fund', 'sukuk-retail-sr', 'physical-gold-bar', 'bitcoin-btc'].forEach((s) => {
     assert.ok(CAT.some((c) => c.slug === s), 'missing ' + s);
   });

@@ -65,7 +65,7 @@
     inst({ slug: 'target-retirement-fund', ticker: 'TRF', name: 'Target Retirement Fund', cat: 'Mutual Funds & ETFs', classKey: 'balanced', sector: 'Multi-Asset · Glidepath', market: 'Indonesia/Global variants', currency: 'IDR', risk: 3, expReturn: 0.085, vol: 0.12, summary: 'Auto-glidepath fund that de-risks as the target year approaches.', rationale: 'One-fund automation of the equity→bond shift; check the actual glidepath and fees.', keyRisks: ['Glidepath may not match you', 'Fees', 'Target-date ≠ guarantee'], pros: ['Built-in rebalancing discipline', 'Simple for beginners'], suitableFor: 'Hands-off long-horizon savers.', specs: [['Type', 'Target-date fund'], ['Mechanism', 'Glidepath de-risking'], ['Currency', 'IDR variants exist'], ['Portfolio role', 'All-in-one core']] }),
 
     /* ---- bonds / sukuk archetypes ---- */
-    inst({ slug: 'indonesia-government-bond', ticker: 'FR', name: 'Indonesian Government Bond (FR)', cat: 'Bonds', classKey: 'bondGov', sector: 'Sovereign · IDR', market: 'Secondary (bond market)', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.05, summary: 'Fixed-rate IDR sovereign bond (FR series) paying semiannual coupons; tradable before maturity.', rationale: 'If held to maturity, IDR principal/coupons are sovereign obligations; selling early exposes price risk as yields move.', keyRisks: ['Price falls when yields rise (longer tenor = more)', 'Inflation erodes real return', 'Liquidity/spread on early sale'], pros: ['Sovereign IDR cash flows', 'Tradable secondary market'], suitableFor: 'Hold-to-maturity income builders and bond sleeves.', specs: [['Issuer', 'Republic of Indonesia'], ['Coupon', 'Fixed, semiannual'], ['Tradable', 'Yes (secondary)'], ['Model variants in catalog', '2,430 tenor×coupon combos']] }),
+    inst({ slug: 'indonesia-government-bond', ticker: 'FR', name: 'Indonesian Government Bond (FR)', cat: 'Bonds', classKey: 'bondGov', sector: 'Sovereign · IDR', market: 'Secondary (bond market)', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.05, summary: 'Fixed-rate IDR sovereign bond (FR series) paying semiannual coupons; tradable before maturity.', rationale: 'If held to maturity, IDR principal/coupons are sovereign obligations; selling early exposes price risk as yields move.', keyRisks: ['Price falls when yields rise (longer tenor = more)', 'Inflation erodes real return', 'Liquidity/spread on early sale'], pros: ['Sovereign IDR cash flows', 'Tradable secondary market'], suitableFor: 'Hold-to-maturity income builders and bond sleeves.', specs: [['Issuer', 'Republic of Indonesia'], ['Coupon', 'Fixed, semiannual'], ['Tradable', 'Yes (secondary)'], ['Model variants in catalog', '4,830 tenor×coupon combos']] }),
     inst({ slug: 'retail-government-bond', ticker: 'ORI/SR', name: 'Retail Government Bond (ORI/SR)', cat: 'Bonds', classKey: 'bondGov', sector: 'Sovereign · Retail IDR', market: 'Primary retail offering', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.02, summary: 'Fixed-rate retail sovereign bonds sold in small denominations (from Rp1 million typical).', rationale: 'Hold-to-maturity retail income; ORI is generally non-tradable, SR is tradable — check the series.', keyRisks: ['Lock-in if non-tradable series', 'Inflation', 'Series terms vary each offering'], pros: ['Small denominations', 'Sovereign-backed cash flows'], suitableFor: 'Beginner bond buyers with hold-to-maturity horizon.', specs: [['Issuer', 'Republic of Indonesia'], ['Minimum', 'Typically Rp1 million'], ['Coupon', 'Fixed, monthly (retail)'], ['Tradable', 'Depends on series']] }),
     inst({ slug: 'sukuk-retail-sr', ticker: 'SR', name: 'Retail Sukuk — Tradable Fixed (SR)', cat: 'Sukuk', classKey: 'sukuk', sector: 'Sovereign Sukuk · IDR', market: 'Primary retail + secondary', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.025, summary: 'Fixed imbal hasil sukuk backed by state assets (ijara/wakalah structure); tradable on secondary market.', rationale: 'Income from underlying asset returns, not interest; sovereign/APBN backing similar to conventional SBN.', keyRisks: ['Early-sale price risk', 'Inflation', 'Series terms vary'], pros: ['Tradable (exit before maturity)', 'Monthly payments typical'], suitableFor: 'Sharia-compliant retail income with an exit option.', specs: [['Structure', 'Ijara / wakalah (per prospectus)'], ['Return', 'Fixed imbal hasil'], ['Tradable', 'Yes (secondary)'], ['Minimum', 'Typically Rp1 million']] }),
     inst({ slug: 'sukuk-retail-st', ticker: 'ST', name: 'Retail Sukuk — Floating with Floor (ST)', cat: 'Sukuk', classKey: 'sukuk', sector: 'Sovereign Sukuk · IDR', market: 'Primary retail (non-tradable)', currency: 'IDR', risk: 2, expReturn: 0.06, vol: 0.015, summary: 'Floating imbal hasil linked to BI rate with a guaranteed minimum (floor); cannot be traded, with limited early redemption after ~12 months.', rationale: 'Return follows policy rate above the floor; liquidity is intentionally constrained.', keyRisks: ['Non-tradable lock-in', 'Floating reset uncertainty', 'Early-redemption caps apply'], pros: ['Floor protects minimum return', 'Rises with BI rate'], suitableFor: 'Buy-and-hold retail investors who can commit for the tenor.', specs: [['Return', 'Floating + floor'], ['Tradable', 'No (early redemption facility)'], ['Minimum', 'Typically Rp1 million'], ['Structure', 'Wakalah (per prospectus)']] }),
@@ -182,7 +182,30 @@
     ['JRPT', 'Jaya Real Property', 'Real Estate · Property', 3, 0.28, 0.09], ['MTLA', 'Intiland Development', 'Real Estate · Property', 3, 0.30, 0.09],
     ['SSIA', 'Surya Semesta Internusa', 'Real Estate · Industrial Estates', 3, 0.32, 0.09], ['ADHI', 'Adhi Karya', 'Industrials · Construction', 4, 0.38, 0.09],
     ['PTPP', 'PP (Persero)', 'Industrials · Construction', 4, 0.38, 0.09], ['WIKA', 'Wijaya Karya', 'Industrials · Construction', 4, 0.40, 0.09],
-    ['BEST', 'Bekasi Fajar Industrial Estate', 'Real Estate · Industrial Estates', 3, 0.30, 0.09], ['EMTK', 'Elang Mahkota Teknologi', 'Technology · Holdings/Media', 4, 0.40, 0.10]
+    ['BEST', 'Bekasi Fajar Industrial Estate', 'Real Estate · Industrial Estates', 3, 0.30, 0.09], ['EMTK', 'Elang Mahkota Teknologi', 'Technology · Holdings/Media', 4, 0.40, 0.10],
+    ['AGII', 'Aneka Gas Industri', 'Industrials · Industrial Gases', 3, 0.28, 0.09], ['AKRA', 'Akr Corporindo', 'Energy · Fuel Distribution', 3, 0.28, 0.09],
+    ['ASGR', 'Astra Graphia', 'Technology · IT Services', 3, 0.30, 0.09], ['BMTR', 'Global Mediacom', 'Communication Services · Media', 4, 0.38, 0.09],
+    ['BULL', 'Buana Lintas Samudera', 'Industrials · Shipping', 4, 0.38, 0.09], ['CSAP', 'Catur Sentosa Adiprana', 'Consumer Discretionary · Building Materials', 3, 0.30, 0.09],
+    ['DMAS', 'Puradelta Lestari', 'Real Estate · Industrial Estates', 3, 0.30, 0.09], ['ELSA', 'Elnusa', 'Energy · Oilfield Services', 3, 0.30, 0.09],
+    ['ENRG', 'Energi Mega Persada', 'Energy · Oil & Gas', 4, 0.38, 0.09], ['ESSA', 'Essa Industries (Surya Esa Perkasa)', 'Materials · Chemicals/LPG', 3, 0.32, 0.09],
+    ['FAST', 'Indomarco Prismatama (Fast Food Indonesia)', 'Consumer Discretionary · Restaurants', 3, 0.28, 0.09], ['FILM', 'MD Pictures', 'Communication Services · Film', 4, 0.38, 0.09],
+    ['HERO', 'Hero Supermarket', 'Consumer Staples · Supermarkets', 3, 0.26, 0.08], ['KINO', 'Kino Indonesia', 'Consumer Staples · Personal/Home Care', 3, 0.28, 0.09],
+    ['KPIG', 'MNC Land', 'Real Estate · Property', 4, 0.36, 0.09], ['LPPF', 'Matahari Department Store', 'Consumer Discretionary · Department Stores', 3, 0.30, 0.09],
+    ['MAIN', 'Malindo Feedmill', 'Consumer Staples · Animal Feed/Poultry', 3, 0.30, 0.09], ['MAPA', 'Map Aktif Adiperkasa', 'Consumer Discretionary · Sports Retail', 3, 0.28, 0.09],
+    ['MLBI', 'Multi Bintang Indonesia', 'Consumer Staples · Beverages', 3, 0.28, 0.09], ['MSIN', 'MNC Digital Entertainment', 'Communication Services · Media/Digital', 4, 0.40, 0.09],
+    ['NFCX', 'M Cash Integrasi', 'Technology · Digital Services', 4, 0.42, 0.09], ['NRCA', 'Nusa Raya Cipta', 'Industrials · Construction', 4, 0.36, 0.09],
+    ['PANR', 'Panorama Sentrawisata', 'Consumer Discretionary · Travel', 4, 0.38, 0.09], ['PBID', 'Panca Budi Idaman', 'Materials · Plastic Packaging', 3, 0.28, 0.08],
+    ['PLIN', 'Plaza Indonesia Realty', 'Real Estate · Malls/Offices', 3, 0.26, 0.08], ['POWR', 'Cikarang Listrindo', 'Utilities · Power', 3, 0.28, 0.09],
+    ['PRAS', 'Prima Alloy Steel', 'Industrials · Metal Components', 3, 0.32, 0.09], ['PSAB', 'J Resources Asia Pasifik', 'Materials · Gold Mining', 4, 0.38, 0.10],
+    ['RAJA', 'Rukun Raharja', 'Energy · Gas', 3, 0.30, 0.09], ['RALS', 'Ramayana Lestari Sentosa', 'Consumer Discretionary · Department Stores', 3, 0.28, 0.08],
+    ['ROTI', 'Nippon Indosari Corpindo', 'Consumer Staples · Bakery', 3, 0.26, 0.08], ['SDRA', 'Sekar Laut', 'Consumer Staples · Packaged Food', 3, 0.30, 0.09],
+    ['SGRO', 'Sampoerna Agro', 'Consumer Staples · Palm Oil', 3, 0.28, 0.09], ['SIMP', 'Salim Ivomas Pratama', 'Consumer Staples · Palm Oil', 3, 0.28, 0.09],
+    ['SMAR', 'Smart Tbk', 'Consumer Staples · Palm Oil', 3, 0.28, 0.09], ['SUPR', 'Solusi Tunas Pratama', 'Communication Services · Telecom Towers', 3, 0.26, 0.09],
+    ['TCID', 'Mandom Indonesia', 'Consumer Staples · Cosmetics', 3, 0.26, 0.08], ['TKIM', 'Pabrik Kertas Tjiwi Kimia', 'Materials · Pulp & Paper', 3, 0.32, 0.10],
+    ['ULTJ', 'Ultra Jaya Milk', 'Consumer Staples · Dairy/Beverages', 3, 0.26, 0.09], ['UNIC', 'Unggul Indah Cahaya Kimia', 'Materials · Chemicals', 3, 0.30, 0.09],
+    ['WEGE', 'Wijaya Karya Bangunan Gedung', 'Industrials · Construction', 4, 0.38, 0.09], ['WINS', 'Wintermar Offshore Marine', 'Energy · Offshore Services', 4, 0.40, 0.09],
+    ['WOOD', 'Integra Indocabinet', 'Consumer Discretionary · Furniture', 3, 0.30, 0.09], ['WSKT', 'Waskita Karya', 'Industrials · Construction', 5, 0.45, 0.08],
+    ['ZINC', 'Kapuas Prima Coal', 'Energy · Coal Mining', 4, 0.40, 0.09]
   ];
   var US_EXTRA = [
     ['AMZN', 'Amazon.com', 'Consumer Discretionary · E-commerce/Cloud', 3, 0.28, 0.10], ['GOOGL', 'Alphabet', 'Technology · Search/Cloud', 3, 0.26, 0.10],
@@ -224,7 +247,54 @@
     ['CVX', 'Chevron', 'Energy · Oil & Gas', 3, 0.24, 0.09], ['COP', 'ConocoPhillips', 'Energy · Oil & Gas E&P', 3, 0.26, 0.09],
     ['SLB', 'SLB (Schlumberger)', 'Energy · Oilfield Services', 3, 0.28, 0.09], ['EOG', 'EOG Resources', 'Energy · Oil & Gas E&P', 3, 0.26, 0.09],
     ['WMB', 'Williams Companies', 'Energy · Midstream Gas', 3, 0.24, 0.08], ['KMI', 'Kinder Morgan', 'Energy · Midstream', 2, 0.18, 0.07],
-    ['HAL', 'Halliburton', 'Energy · Oilfield Services', 4, 0.32, 0.09]
+    ['HAL', 'Halliburton', 'Energy · Oilfield Services', 4, 0.32, 0.09],
+    ['KO', 'Coca-Cola', 'Consumer Staples · Beverages', 2, 0.15, 0.08], ['PEP', 'PepsiCo', 'Consumer Staples · Beverages', 2, 0.16, 0.08],
+    ['DIS', 'Walt Disney', 'Communication Services · Entertainment', 3, 0.24, 0.09], ['CSCO', 'Cisco Systems', 'Technology · Networking', 3, 0.22, 0.09],
+    ['IBM', 'IBM', 'Technology · Enterprise IT', 3, 0.22, 0.09], ['ORCL', 'Oracle', 'Technology · Enterprise Software/Cloud', 3, 0.26, 0.10],
+    ['QCOM', 'Qualcomm', 'Technology · Semiconductors', 3, 0.28, 0.10], ['TXN', 'Texas Instruments', 'Technology · Semiconductors', 3, 0.24, 0.10],
+    ['AVB', 'AvalonBay Communities', 'Real Estate · Apartments', 3, 0.20, 0.08], ['BAX', 'Baxter International', 'Healthcare · Medical Products', 3, 0.20, 0.08],
+    ['BDX', 'Becton Dickinson', 'Healthcare · Medical Products', 2, 0.17, 0.08], ['BK', 'Bank of New York Mellon', 'Financials · Banks/Custody', 3, 0.20, 0.09],
+    ['CB', 'Chubb', 'Financials · Insurance', 2, 0.18, 0.09], ['CDNS', 'Cadence Design Systems', 'Technology · Chip Design Software', 3, 0.26, 0.10],
+    ['CEG', 'Constellation Energy', 'Utilities · Power', 3, 0.26, 0.09], ['CHRW', 'C.H. Robinson', 'Industrials · Freight/Logistics', 3, 0.24, 0.08],
+    ['CHTR', 'Charter Communications', 'Communication Services · Cable', 3, 0.26, 0.09], ['CI', 'Cigna Group', 'Healthcare · Insurance/Pharmacy', 3, 0.20, 0.09],
+    ['CLX', 'Clorox', 'Consumer Staples · Household Products', 2, 0.16, 0.07], ['CMS', 'CMS Energy', 'Utilities · Electric/Gas', 2, 0.16, 0.07],
+    ['CNC', 'Centene', 'Healthcare · Managed Care', 3, 0.24, 0.09], ['CPRT', 'Copart', 'Industrials · Vehicle Auctions', 3, 0.22, 0.10],
+    ['CSX', 'CSX Corporation', 'Industrials · Railroads', 3, 0.20, 0.09], ['CVS', 'CVS Health', 'Healthcare · Pharmacy/Insurance', 3, 0.20, 0.08],
+    ['D', 'Dominion Energy', 'Utilities · Electric/Gas', 3, 0.20, 0.07], ['DD', 'DuPont de Nemours', 'Materials · Specialty Chemicals', 3, 0.22, 0.08],
+    ['DG', 'Dollar General', 'Consumer Staples · Discount Retail', 3, 0.24, 0.08], ['DHR', 'Danaher', 'Healthcare · Life Sciences/Diagnostics', 3, 0.20, 0.09],
+    ['DLTR', 'Dollar Tree', 'Consumer Staples · Discount Retail', 3, 0.24, 0.08], ['DTE', 'DTE Energy', 'Utilities · Electric/Gas', 2, 0.16, 0.07],
+    ['DVN', 'Devon Energy', 'Energy · Oil & Gas E&P', 3, 0.28, 0.09], ['EA', 'Electronic Arts', 'Technology · Video Games', 3, 0.24, 0.09],
+    ['EBAY', 'eBay', 'Consumer Discretionary · E-commerce', 3, 0.24, 0.09], ['ECL', 'Ecolab', 'Materials · Water/Hygiene Chemicals', 2, 0.17, 0.09],
+    ['ED', 'Consolidated Edison', 'Utilities · Electric/Gas', 2, 0.15, 0.07], ['EFX', 'Equifax', 'Industrials · Credit Data', 3, 0.22, 0.09],
+    ['EL', 'Estée Lauder', 'Consumer Staples · Cosmetics', 3, 0.22, 0.08], ['F', 'Ford Motor', 'Consumer Discretionary · Autos', 4, 0.30, 0.08],
+    ['FAST', 'Fastenal', 'Industrials · Distribution', 3, 0.22, 0.09], ['FDX', 'FedEx', 'Industrials · Logistics', 3, 0.24, 0.09],
+    ['FE', 'FirstEnergy', 'Utilities · Electric', 3, 0.20, 0.07], ['GD', 'General Dynamics', 'Industrials · Defense', 3, 0.20, 0.09],
+    ['GIS', 'General Mills', 'Consumer Staples · Packaged Food', 2, 0.16, 0.07], ['GM', 'General Motors', 'Consumer Discretionary · Autos', 4, 0.30, 0.09],
+    ['HCA', 'HCA Healthcare', 'Healthcare · Hospitals', 3, 0.22, 0.09], ['HLT', 'Hilton Worldwide', 'Consumer Discretionary · Hotels', 3, 0.24, 0.09],
+    ['HSY', 'Hershey', 'Consumer Staples · Chocolate/Confectionery', 2, 0.18, 0.08], ['ICE', 'Intercontinental Exchange', 'Financials · Exchanges/Data', 3, 0.20, 0.10],
+    ['ITW', 'Illinois Tool Works', 'Industrials · Machinery', 2, 0.18, 0.09], ['JCI', 'Johnson Controls', 'Industrials · Building Equipment', 3, 0.22, 0.09],
+    ['KDP', 'Keurig Dr Pepper', 'Consumer Staples · Beverages', 2, 0.17, 0.08], ['KMB', 'Kimberly-Clark', 'Consumer Staples · Household Products', 2, 0.15, 0.07],
+    ['KR', 'Kroger', 'Consumer Staples · Supermarkets', 2, 0.17, 0.08], ['LUV', 'Southwest Airlines', 'Industrials · Airlines', 4, 0.30, 0.08],
+    ['MAR', 'Marriott International', 'Consumer Discretionary · Hotels', 3, 0.24, 0.09], ['MCK', 'McKesson', 'Healthcare · Drug Distribution', 3, 0.20, 0.09],
+    ['MET', 'MetLife', 'Financials · Insurance', 3, 0.22, 0.09], ['MO', 'Altria Group', 'Consumer Staples · Tobacco', 3, 0.20, 0.08],
+    ['MPC', 'Marathon Petroleum', 'Energy · Refining', 3, 0.26, 0.09], ['MU', 'Micron Technology', 'Technology · Semiconductors/Memory', 4, 0.36, 0.10],
+    ['NOC', 'Northrop Grumman', 'Industrials · Defense', 3, 0.20, 0.09], ['NOW', 'ServiceNow', 'Technology · Enterprise Software', 3, 0.26, 0.10],
+    ['NUE', 'Nucor', 'Materials · Steel', 3, 0.24, 0.09], ['PCAR', 'PACCAR', 'Industrials · Trucks', 3, 0.22, 0.09],
+    ['PEG', 'Public Service Enterprise Group', 'Utilities · Electric/Gas', 2, 0.17, 0.07], ['PM', 'Philip Morris International', 'Consumer Staples · Tobacco', 2, 0.18, 0.08],
+    ['PNC', 'PNC Financial', 'Financials · Banks', 3, 0.22, 0.09], ['PPG', 'PPG Industries', 'Materials · Paints/Chemicals', 3, 0.20, 0.09],
+    ['PWR', 'Quanta Services', 'Industrials · Construction Services', 3, 0.24, 0.09], ['REG', 'Regency Centers', 'Real Estate · Shopping Centers', 3, 0.18, 0.08],
+    ['ROK', 'Rockwell Automation', 'Industrials · Automation', 3, 0.22, 0.09], ['ROST', 'Ross Stores', 'Consumer Discretionary · Off-price Retail', 3, 0.22, 0.09],
+    ['SBAC', 'SBA Communications', 'Real Estate · Telecom Towers', 3, 0.20, 0.08], ['SJM', 'J.M. Smucker', 'Consumer Staples · Packaged Food', 2, 0.16, 0.07],
+    ['SPG', 'Simon Property Group', 'Real Estate · Malls', 3, 0.22, 0.08], ['SPGI', 'S&P Global', 'Financials · Data/Ratings', 3, 0.20, 0.10],
+    ['STT', 'State Street', 'Financials · Asset Servicing', 3, 0.20, 0.09], ['SYK', 'Stryker', 'Healthcare · Medical Devices', 3, 0.18, 0.09],
+    ['T', 'AT&T', 'Communication Services · Telecom', 3, 0.20, 0.07], ['TDG', 'TransDigm Group', 'Industrials · Aerospace Parts', 3, 0.22, 0.10],
+    ['TFC', 'Truist Financial', 'Financials · Banks', 3, 0.22, 0.09], ['TGT', 'Target', 'Consumer Staples · Retail', 3, 0.22, 0.08],
+    ['TMUS', 'T-Mobile US', 'Communication Services · Telecom', 3, 0.20, 0.09], ['TRV', 'Travelers Companies', 'Financials · Insurance', 2, 0.18, 0.09],
+    ['TT', 'Trane Technologies', 'Industrials · HVAC', 3, 0.20, 0.10], ['UAL', 'United Airlines', 'Industrials · Airlines', 4, 0.32, 0.08],
+    ['UPS', 'United Parcel Service', 'Industrials · Logistics', 3, 0.22, 0.08], ['VLO', 'Valero Energy', 'Energy · Refining', 3, 0.26, 0.09],
+    ['WEC', 'WEC Energy Group', 'Utilities · Electric/Gas', 2, 0.15, 0.07], ['WM', 'Waste Management', 'Industrials · Waste Services', 2, 0.17, 0.08],
+    ['XEL', 'Xcel Energy', 'Utilities · Electric/Gas', 2, 0.16, 0.07], ['YUM', 'Yum! Brands', 'Consumer Discretionary · Restaurants', 3, 0.22, 0.09],
+    ['ZTS', 'Zoetis', 'Healthcare · Animal Health', 3, 0.20, 0.09]
   ];
   var EXTRA_NOTES = {
     excl: ' Note: XLSMART was formed by the XL Axiata–Smartfren merger (ticker EXCL retained) — verify current corporate identity in IDX disclosures.',
@@ -244,6 +314,7 @@
         ? 'What to check: commodity price exposure, position on the cost curve, capex/project execution, and hedging policy. Earnings follow the commodity cycle, not the calendar.'
         : 'What to check: revenue segment mix, margin trend vs sector peers, balance-sheet leverage, and governance (controlling shareholder, related-party transactions).');
     var slugKey = tk.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    if (CORE.some(function (x) { return x.slug === slugKey; })) slugKey += (currency === 'IDR' ? '-idx' : '-us');
     CORE.push(inst({
       slug: slugKey, ticker: tk, name: nm, cat: 'Stocks', classKey: classKey, sector: sector,
       market: market, currency: currency, risk: row[3], expReturn: row[5], vol: row[4],
@@ -306,8 +377,8 @@
     for (tnI = 1; tnI <= 30; tnI++) govTenors.push(tnI);
     var ci, ti;
     for (ti = 0; ti < govTenors.length; ti++) {
-      for (ci = 0; ci <= 80; ci++) {
-        var cpn = 0.035 + ci * 0.000625, tn = govTenors[ti];
+      for (ci = 0; ci <= 160; ci++) {
+        var cpn = 0.035 + ci * 0.0003125, tn = govTenors[ti];
         var cnum = Math.round(cpn * 10000);
         out.push(cloneVariant(fr, 'gov-bond-' + tn + 'y-' + cnum, 'Government Bond (model) — ' + tn + 'Y · ' + pctStr(cpn) + ' coupon',
           { expReturn: Math.min(0.095, cpn), vol: Math.min(0.12, 0.012 + tn * 0.004), risk: tn >= 10 ? 3 : 2, summary: 'Model FR-style sovereign bond variant: ' + tn + '-year tenor, ' + pctStr(cpn) + ' fixed coupon (semiannual). Parametric illustration — not a specific traded series.' },
@@ -321,12 +392,12 @@
       { r: 'BB', adj: 0.050, risk: 4, volBase: 0.090 }, { r: 'B', adj: 0.070, risk: 5, volBase: 0.120 },
       { r: 'CCC', adj: 0.100, risk: 5, volBase: 0.160 }
     ];
-    var corpTenors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20], scen = [-0.010, -0.0075, -0.005, -0.0025, 0, 0.0025, 0.005, 0.0075, 0.010];
+    var corpTenors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20], scen = (function () { var a = []; for (var si2 = -8; si2 <= 8; si2++) a.push(si2 * 0.00125); return a; })();
     ratings.forEach(function (g) {
       corpTenors.forEach(function (tn2) {
         scen.forEach(function (s, si) {
           var base = 0.05 + Math.min(tn2, 20) * 0.0015 + g.adj + s;
-          base = Math.round(base * 400) / 400;
+          base = Math.round(base * 800) / 800;
           var cn = Math.round(base * 10000);
           var grade = g.r === 'BBB' ? ' — lowest investment grade, near speculative threshold' : (g.r === 'BB' || g.r === 'B' || g.r === 'CCC' ? ' — below investment grade / speculative' : '');
           out.push(cloneVariant(corp, 'corp-bond-' + g.r.toLowerCase().replace('+', 'p') + '-' + tn2 + 'y-' + cn, 'Corporate Bond (model) — ' + g.r + ' · ' + tn2 + 'Y · ' + pctStr(base),
@@ -337,8 +408,8 @@
     });
     /* Retail government bonds (model) */
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15].forEach(function (tn3) {
-      for (var rc = 0; rc <= 28; rc++) {
-        var rcpn = 0.0425 + rc * 0.00125, rn = Math.round(rcpn * 10000);
+      for (var rc = 0; rc <= 56; rc++) {
+        var rcpn = 0.0425 + rc * 0.000625, rn = Math.round(rcpn * 10000);
         out.push(cloneVariant(retail, 'retail-bond-' + tn3 + 'y-' + rn, 'Retail Bond (model) — ' + tn3 + 'Y · ' + pctStr(rcpn),
           { expReturn: rcpn, vol: 0.015, risk: 2, summary: 'Model retail sovereign bond: ' + tn3 + '-year tenor, ' + pctStr(rcpn) + ' fixed coupon. Series terms (tradability, minimum) vary per offering.' },
           [['Tenor', tn3 + ' years'], ['Coupon (model)', pctStr(rcpn)], ['Minimum (typical)', 'Rp1 million']]));
@@ -347,7 +418,7 @@
     /* Sukuk SR/ST (model) */
     [{ fam: sr, code: 'sr', label: 'Sukuk SR (model)', vol: 0.025, desc: 'Fixed imbal hasil, tradable' }, { fam: st, code: 'st', label: 'Sukuk ST (model)', vol: 0.010, desc: 'Floating with floor, non-tradable' }].forEach(function (cfg) {
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (tn4) {
-        [-0.010, -0.00875, -0.0075, -0.00625, -0.005, -0.00375, -0.0025, -0.00125, 0, 0.00125, 0.0025, 0.00375, 0.005, 0.00625, 0.0075, 0.00875, 0.010].forEach(function (off) {
+        (function () { var a = []; for (var oi = -16; oi <= 16; oi++) a.push(oi * 0.000625); return a; })().forEach(function (off) {
           var rate = Math.round((0.06 + tn4 * 0.0008 + off) * 20000) / 20000, rn2 = Math.round(rate * 10000);
           out.push(cloneVariant(cfg.fam, 'sukuk-' + cfg.code + '-' + tn4 + 'y-' + rn2, cfg.label + ' — ' + tn4 + 'Y · ' + pctStr(rate),
             { expReturn: rate, vol: cfg.vol, risk: 2, summary: 'Model retail sukuk variant: ' + cfg.desc + ', ' + tn4 + '-year tenor, ' + pctStr(rate) + ' imbal hasil. Check the live series prospectus.' },
@@ -358,7 +429,7 @@
     /* Term deposits (model): tenor x tier x rate scenario */
     var depBase = { 1: 0.0475, 2: 0.0488, 3: 0.05, 4: 0.0513, 5: 0.0519, 6: 0.0525, 7: 0.0531, 8: 0.0538, 9: 0.0538, 10: 0.055, 11: 0.0556, 12: 0.055, 15: 0.0556, 18: 0.0563, 21: 0.0569, 24: 0.0575, 30: 0.0581, 36: 0.0588, 42: 0.0594, 48: 0.06, 54: 0.0606, 60: 0.0613 };
     var tiers = [{ t: 'large-bank', label: 'Large Bank', adj: 0 }, { t: 'private-bank', label: 'Private National Bank', adj: 0.0025 }, { t: 'bpr', label: 'BPR (Rural Bank)', adj: 0.0075 }, { t: 'digital-bank', label: 'Digital Bank', adj: 0.010 }, { t: 'bpd', label: 'Regional Development Bank', adj: 0.005 }];
-    var rateOffs = [-0.010, -0.00875, -0.0075, -0.00625, -0.005, -0.00375, -0.0025, -0.00125, 0, 0.00125, 0.0025, 0.00375, 0.005, 0.00625, 0.0075, 0.00875, 0.010];
+    var rateOffs = (function () { var a = []; for (var oi2 = -16; oi2 <= 16; oi2++) a.push(oi2 * 0.000625); return a; })();
     Object.keys(depBase).forEach(function (mKey) {
       var monthsNum = parseInt(mKey, 10);
       tiers.forEach(function (tier) {
@@ -372,7 +443,7 @@
     });
     /* Gold bars (model): size x form x purity x premium tier */
     var sizes = [0.1, 0.25, 0.5, 1, 2, 2.5, 3, 5, 10, 15, 20, 25, 30, 50, 75, 100, 200, 250, 500, 750, 1000];
-    var premTiers = [{ t: 'standard', label: 'Standard Premium' }, { t: 'premium', label: 'Premium' }, { t: 'collector', label: 'Collector' }];
+    var premTiers = [{ t: 'standard', label: 'Standard Premium' }, { t: 'premium', label: 'Premium' }, { t: 'collector', label: 'Collector' }, { t: 'wholesale', label: 'Wholesale' }, { t: 'gift', label: 'Gift/Carded' }];
     sizes.forEach(function (sz) {
       ['bar', 'coin'].forEach(function (form) {
         ['999.9', '999', '916'].forEach(function (purity) {

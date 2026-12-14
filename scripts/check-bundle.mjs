@@ -12,7 +12,7 @@ if (!existsSync(join(dist, 'index.html'))) {
   process.exit(1);
 }
 
-const CAPS = { mainGzip: 110000, studioGzip: 20000, cssGzip: 8000, totalJsGzip: 135000, totalRaw: 600000 };
+const CAPS = { mainGzip: 125000, studioGzip: 20000, cssGzip: 8000, totalJsGzip: 150000, totalRaw: 700000 };
 const SHELL_RE = /(^|\/)(i\/.+|explore|studio|tools|learn|about)\/index\.html$/;
 
 function walk(dir, out) {
