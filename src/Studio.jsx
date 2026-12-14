@@ -161,6 +161,11 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
   const [ruleTemplateId, setRuleTemplateId] = useState('balanced');
   const rulesGutterRef = useRef(null);
   const [dockTab, setDockTab] = useState('plot');
+  const [execSteps, setExecSteps] = useState([]);
+  const [execIdx, setExecIdx] = useState(-1);
+  const [execRunning, setExecRunning] = useState(false);
+  const execStepsRef = useRef([]);
+  const execIdxRef = useRef(-1);
   const [savedAt, setSavedAt] = useState('');
   const [logEntries, setLogEntries] = useState(() => [{ t: nowTime(), msg: 'Portfolio Studio ready — drag nodes, click a right pin then a left pin to link correlations.' }]);
 
@@ -250,6 +255,24 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
     return Object.keys(parsedPreview.weightsByTicker).filter((t) => !tickers.has(t));
   }, [parsedPreview, holdings]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  execStepsRef.current = execSteps;
+  execIdxRef.current = execIdx;
+  useEffect(() => {
+    if (!execRunning) return undefined;
+    const iv = setInterval(() => {
+      const steps = execStepsRef.current;
+      const next = execIdxRef.current + 1;
+      if (next >= steps.length) { setExecRunning(false); return; }
+      const step = steps[next];
+      execIdxRef.current = next;
+      setExecIdx(next);
+      setHoldings(step.weights.map((w) => ({ slug: w.slug, weight: w.weight })));
+      addLog('▶ ' + step.label);
+      if (next >= steps.length - 1) { setExecRunning(false); addLog('✓ Stepped run complete'); toast('Stepped run complete'); }
+    }, 800);
+    return () => clearInterval(iv);
+  }, [execRunning]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!playing) return;
     const iv = setInterval(() => {
@@ -264,6 +287,7 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
     if (playing && simYear >= years) { setPlaying(false); if (band) addLog('Simulation finished — median ' + L.fmtCompactIDR(band.median[years]) + ' at year ' + years + ' (p10 ' + L.fmtCompactIDR(band.p10[years]) + ')'); }
   }, [playing, simYear, years]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const execLine = execIdx >= 0 && execSteps[execIdx] ? execSteps[execIdx].line : 0;
   const scenario = D.SCENARIOS.find((s) => s.id === scenarioId) || null;
   const stress = useMemo(() => {
     if (!scenario || !stats) return null;
@@ -389,52 +413,11 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
     const hasAnyAction = matched.length > 0 || parsed.equalize || Object.keys(parsed.adds || {}).length > 0 || (parsed.conditionals || []).length > 0 || presetUsed;
     if (!hasAnyAction) { toast('No rules matched current holdings'); addLog('Rules: no holdings matched'); return; }
     pushUndo();
+    const currentWeightsBySlug = {};
+    holdings.forEach((h) => { currentWeightsBySlug[h.slug] = h.weight; });
+    const exec = L.executeRules(parsed, work, { currentWeightsBySlug });
     const lockSet = new Set((parsed.locks || []).map((t) => String(t).toUpperCase()));
-    const desired = {};
-    work.forEach((w) => {
-      const tk = w.ticker.toUpperCase();
-      const current = holdings.find((h) => h.slug === w.slug);
-      if (lockSet.has(tk)) desired[w.slug] = current ? current.weight : w.weight;
-      else if (parsed.weightsByTicker[tk] != null) desired[w.slug] = parsed.weightsByTicker[tk];
-      else if (parsed.equalize) desired[w.slug] = 100 / Math.max(1, work.length);
-      else desired[w.slug] = w.weight;
-    });
-    // add/increase: percentage-point deltas on unlocked holdings.
-    work.forEach((w) => {
-      const tk = w.ticker.toUpperCase();
-      if (!lockSet.has(tk) && parsed.adds && parsed.adds[tk] != null) desired[w.slug] = Math.max(0, desired[w.slug] + parsed.adds[tk]);
-    });
-    // Conditionals evaluated against desired weights, in script order.
-    (parsed.conditionals || []).forEach((cond) => {
-      const srcW = work.find((w) => w.ticker.toUpperCase() === cond.ticker);
-      const tgtW = work.find((w) => w.ticker.toUpperCase() === cond.targetTicker);
-      if (!srcW || !tgtW || lockSet.has(cond.targetTicker)) return;
-      const srcVal = desired[srcW.slug];
-      const fires = cond.op === 'above' ? srcVal > cond.threshold : srcVal < cond.threshold;
-      if (!fires) return;
-      if (cond.action === 'max') desired[tgtW.slug] = Math.min(desired[tgtW.slug], cond.value);
-      else if (cond.action === 'min') desired[tgtW.slug] = Math.max(desired[tgtW.slug], cond.value);
-      else desired[tgtW.slug] = cond.value;
-    });
-    let lockedSum = 0;
-    work.forEach((w) => { if (lockSet.has(w.ticker.toUpperCase())) lockedSum += desired[w.slug]; });
-    const pool = Math.max(0, 100 - lockedSum);
-    const unlocked = work.filter((w) => !lockSet.has(w.ticker.toUpperCase()));
-    function scaleUnlockedToPool() {
-      const s = unlocked.reduce((acc, h) => acc + desired[h.slug], 0);
-      if (s > 0) unlocked.forEach((h) => { desired[h.slug] *= pool / s; });
-      else if (unlocked.length) unlocked.forEach((h) => { desired[h.slug] = pool / unlocked.length; });
-    }
-    scaleUnlockedToPool();
-    // min/max bounds for unlocked holdings, then one renormalize pass.
-    let bounded = false;
-    unlocked.forEach((h) => {
-      const tk = bySlug.get(h.slug).ticker.toUpperCase();
-      if (parsed.mins && parsed.mins[tk] != null && desired[h.slug] < parsed.mins[tk]) { desired[h.slug] = parsed.mins[tk]; bounded = true; }
-      if (parsed.maxs && parsed.maxs[tk] != null && desired[h.slug] > parsed.maxs[tk]) { desired[h.slug] = parsed.maxs[tk]; bounded = true; }
-    });
-    if (bounded) scaleUnlockedToPool();
-    const fixed = work.map((w) => ({ slug: w.slug, weight: desired[w.slug] }));
+    const fixed = exec.weights.map((w) => ({ slug: w.slug, weight: w.weight }));
     if (presetUsed) { setPositions(gridPositions(fixed)); setLinks(chainLinks(fixed)); }
     setHoldings(fixed);
     setPresetId(presetUsed && !matched.length && !Object.keys(parsed.adds || {}).length && !parsed.equalize ? presetUsed.id : '');
@@ -449,6 +432,78 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
     if (parsed.adds && Object.keys(parsed.adds).length) extras.push('adds ' + Object.keys(parsed.adds).map((k) => k + '+' + parsed.adds[k] + 'pp').join(', '));
     if (parsed.conditionals && parsed.conditionals.length) extras.push(parsed.conditionals.length + ' conditional(s) evaluated');
     addLog('Rules applied: ' + matched.map((h) => (bySlug.get(h.slug) || {}).ticker + '→' + parsed.weightsByTicker[bySlug.get(h.slug).ticker.toUpperCase()] + '%').join(', ') + ' · band ' + parsed.bandPp + 'pp' + (extras.length ? ' · ' + extras.join(' · ') : '') + (parsed.errors.length ? ' · ' + parsed.errors.length + ' unparsed line(s)' : ''));
+  }
+  function resolveRulesUniverse(parsed) {
+    let work = holdings.map((h) => ({ slug: h.slug, ticker: (bySlug.get(h.slug) || {}).ticker || '', weight: h.weight }));
+    let presetUsed = null;
+    const presetErrors = [];
+    if (parsed.presetRef) {
+      const refSlug = String(parsed.presetRef).toLowerCase().replace(/\s+/g, '-');
+      const preset = D.PRESETS.find((p) => p.id === refSlug || p.title.toLowerCase() === String(parsed.presetRef).toLowerCase());
+      if (preset) {
+        presetUsed = preset;
+        work = preset.holdings.map((h) => ({ slug: h.slug, ticker: (bySlug.get(h.slug) || {}).ticker || '', weight: h.weight }));
+      } else {
+        presetErrors.push({ line: 0, text: parsed.presetRef, reason: 'preset not found', hint: 'Try: use preset balanced-core' });
+      }
+    }
+    return { work, presetUsed, presetErrors };
+  }
+  function prepareExec() {
+    const parsed = L.parseAllocationRules(rulesText);
+    setBandPp(parsed.bandPp);
+    const resolvedUniverse = resolveRulesUniverse(parsed);
+    const workTickers = new Set(resolvedUniverse.work.map((w) => w.ticker.toUpperCase()));
+    const referenced = new Set([].concat(Object.keys(parsed.weightsByTicker), Object.keys(parsed.adds || {}), (parsed.conditionals || []).map((c) => c.targetTicker)));
+    const unknownTickers = Array.from(referenced).filter((t) => !workTickers.has(t));
+    setRulesErrors(parsed.errors.concat(resolvedUniverse.presetErrors, unknownTickers.map((t) => ({ line: 0, text: t, reason: t + ' is not in the working portfolio', hint: 'Add it from the Library first, or fix the spelling' }))));
+    const matched = resolvedUniverse.work.filter((w) => parsed.weightsByTicker[w.ticker.toUpperCase()] != null);
+    const hasAction = matched.length > 0 || parsed.equalize || Object.keys(parsed.adds || {}).length > 0 || (parsed.conditionals || []).length > 0 || resolvedUniverse.presetUsed;
+    if (!hasAction) { toast('No rules matched current holdings'); addLog('Rules: no holdings matched'); return null; }
+    const currentWeightsBySlug = {};
+    holdings.forEach((h) => { currentWeightsBySlug[h.slug] = h.weight; });
+    const exec = L.executeRules(parsed, resolvedUniverse.work, { currentWeightsBySlug });
+    return { exec, presetUsed: resolvedUniverse.presetUsed, matched };
+  }
+  function applyExecStep(i) {
+    const steps = execStepsRef.current;
+    const step = steps[i];
+    if (!step) return;
+    execIdxRef.current = i;
+    setExecIdx(i);
+    setHoldings(step.weights.map((w) => ({ slug: w.slug, weight: w.weight })));
+    addLog('▶ Step ' + (i + 1) + '/' + steps.length + ': ' + step.label);
+    if (i >= steps.length - 1) { setExecRunning(false); addLog('✓ Stepped run complete'); toast('Stepped run complete'); }
+  }
+  function startSteppedRun() {
+    const prepared = prepareExec();
+    if (!prepared || !prepared.exec) return;
+    pushUndo();
+    if (prepared.presetUsed) {
+      setPositions(gridPositions(prepared.presetUsed.holdings));
+      setLinks(chainLinks(prepared.presetUsed.holdings));
+    }
+    setExecSteps(prepared.exec.steps);
+    execStepsRef.current = prepared.exec.steps;
+    setSimYear(0); setPlaying(false);
+    addLog('▶ Stepped run started (' + prepared.exec.steps.length + ' statements)');
+    execIdxRef.current = 0;
+    setExecIdx(0);
+    const first = prepared.exec.steps[0];
+    if (first) {
+      setHoldings(first.weights.map((w) => ({ slug: w.slug, weight: w.weight })));
+      addLog('▶ Step 1/' + prepared.exec.steps.length + ': ' + first.label);
+    }
+    setExecRunning(true);
+  }
+  function stepOnce() {
+    if (!execSteps.length) { startSteppedRun(); return; }
+    setExecRunning(false);
+    applyExecStep(Math.min(execIdxRef.current + 1, execSteps.length - 1));
+  }
+  function stopSteppedRun() {
+    setExecRunning(false);
+    addLog('■ Stepped run stopped at step ' + (execIdx + 1) + '/' + execSteps.length);
   }
   function exportCsv() {
     const rows = [['slug', 'ticker', 'name', 'weight_pct', 'assumed_return_pct', 'assumed_volatility_pct', 'risk_1_5', 'currency', 'risk_contribution_pct']];
@@ -844,7 +899,8 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
                     <div className="rules-gutter" ref={rulesGutterRef} aria-hidden="true">
                       {rulesText.split('\n').map((_, i) => {
                         const hasErr = parsedPreview && parsedPreview.errors.some((e) => e.line === i + 1);
-                        return <div key={i} className={hasErr ? 'gutter-err' : ''}>{i + 1}</div>;
+                        const isExec = execLine === i + 1 && execLine > 0;
+                        return <div key={i} className={hasErr ? 'gutter-err' : isExec ? 'gutter-exec' : ''}>{i + 1}</div>;
                       })}
                     </div>
                     <textarea className="rules-area" value={rulesText} spellCheck={false}
@@ -882,6 +938,10 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                     <button type="button" className="btn btn-sm btn-primary" onClick={applyRules}>▶ Apply rules</button>
+                    <button type="button" className="btn btn-sm" onClick={startSteppedRun} disabled={execRunning} aria-label="Run rules step by step">▶▶ Run stepped</button>
+                    <button type="button" className="btn btn-sm" onClick={stepOnce} disabled={execRunning} aria-label="Step rules interpreter one statement">Step ⏭</button>
+                    {execRunning && <button type="button" className="btn btn-sm" onClick={stopSteppedRun} aria-label="Stop stepped run">■ Stop</button>}
+                    {execSteps.length > 0 && <span className="small mono muted" aria-live="polite">Step {Math.max(0, execIdx + 1)}/{execSteps.length}{execSteps[execIdx] ? ': ' + execSteps[execIdx].label : ''}</span>}
                     <button type="button" className="btn btn-sm" onClick={() => { setRulesText(rulesTextFor(holdings, bySlug)); setRulesErrors([]); }}>Regenerate from holdings</button>
                     <span className="small muted" style={{ alignSelf: 'center' }}>Syntax: <span className="mono">TICKER target 20%</span> · <span className="mono">TICKER: 20%</span> · <span className="mono">"IDX30 ETF" 30%</span> · <span className="mono">band 5pp</span> · <span className="mono">lock TICKER</span> (keep weight) · <span className="mono">min/max TICKER N%</span> · <span className="mono">add TICKER N%</span> · <span className="mono">equalize</span> · <span className="mono">use preset balanced-core</span> · <span className="mono">if TICKER above N% then max TICKER M%</span> · <span className="mono"># comments</span> · comma decimals accepted (12,5%)</span>
                   </div>

@@ -371,6 +371,7 @@ table.data-table th { color: var(--text-2); font-size: 12px; text-transform: upp
 .rules-editor { display: flex; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); overflow: hidden; }
 .rules-gutter { padding: 12px 8px; text-align: right; font-family: var(--mono); font-size: 13px; line-height: 1.6; color: var(--text-3); border-right: 1px solid var(--border); overflow: hidden; user-select: none; min-width: 42px; flex: 0 0 auto; }
 .rules-gutter .gutter-err { color: var(--loss); font-weight: 800; }
+.rules-gutter .gutter-exec { background: var(--accent-strong); color: #fff; font-weight: 800; border-radius: 4px; }
 .rules-editor .rules-area { flex: 1; border: 0; border-radius: 0; background: transparent; min-width: 0; }
 .rules-preview { font-size: 12.5px; line-height: 1.6; margin-top: 8px; }
 .insert-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }

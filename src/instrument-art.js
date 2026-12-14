@@ -213,6 +213,63 @@ function sceneBarrel(W, H, color, rng) {
   return out;
 }
 
+var MOTIFS = {
+  goto: 'scooter', untr: 'excavator', asii: 'car', icbp: 'bowl', klbf: 'cross', pgas: 'flame',
+  antm: 'mountain', nvda: 'chip', tsm: 'chip', asml: 'chip', bull: 'ship', wins: 'ship', pico: 'ship',
+  adhi: 'crane', ptpp: 'crane', wika: 'crane', wege: 'crane', sgro: 'leaf', simp: 'leaf', smar: 'leaf',
+  tkim: 'paper', inkp: 'paper', hexa: 'excavator', auto: 'car', gjtl: 'gear', dow: 'gear'
+};
+function drawMotif(kind, W, H, color) {
+  var S = 'fill="none" stroke="' + color + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
+  var body = '';
+  if (kind === 'scooter') {
+    body = '<circle cx="28" cy="64" r="10" ' + S + '/><circle cx="108" cy="64" r="10" ' + S + '/>' +
+      '<path d="M28 64 L52 34 L84 34 L108 64 M52 34 L44 64 M84 34 L96 18 L112 22" ' + S + '/>' +
+      '<circle cx="74" cy="14" r="6" ' + S + '/><path d="M74 20 L66 34" ' + S + '/>';
+  } else if (kind === 'excavator') {
+    body = '<rect x="14" y="62" width="72" height="15" rx="4" ' + S + '/><rect x="24" y="42" width="28" height="20" rx="3" ' + S + '/>' +
+      '<path d="M78 58 L112 24 L132 38 M132 38 L124 56" ' + S + '/>' +
+      '<path d="M118 56 A12 12 0 0 0 138 50" ' + S + '/>';
+  } else if (kind === 'car') {
+    body = '<path d="M8 60 L20 38 L42 29 L88 29 L110 42 L128 52 L128 62 L8 62 Z" ' + S + '/>' +
+      '<circle cx="36" cy="64" r="9" ' + S + '/><circle cx="100" cy="64" r="9" ' + S + '/>' +
+      '<path d="M48 38 L48 55 M72 38 L72 55" ' + S + '/>';
+  } else if (kind === 'bowl') {
+    body = '<path d="M18 36 L122 36 A52 36 0 0 1 18 36 Z" ' + S + '/>' +
+      '<path d="M48 24 C42 16 54 12 48 4 M70 24 C64 16 76 12 70 4 M92 24 C86 16 98 12 92 4" ' + S + '/>' +
+      '<path d="M34 58 L106 58" ' + S + '/>';
+  } else if (kind === 'cross') {
+    body = '<circle cx="70" cy="40" r="30" ' + S + '/><path d="M70 22 L70 58 M52 40 L88 40" stroke-width="7" ' + S + '/>';
+  } else if (kind === 'flame') {
+    body = '<path d="M70 6 C92 30 104 46 104 62 A34 27 0 1 1 36 62 C36 44 52 26 70 6 Z" fill="' + color + '" opacity=".35" stroke="' + color + '" stroke-width="3"/>' +
+      '<path d="M70 38 C80 50 84 58 84 66 A14 12 0 1 1 56 66 C56 56 62 46 70 38 Z" fill="#FFFFFF" opacity=".5"/>';
+  } else if (kind === 'mountain') {
+    body = '<path d="M8 68 L42 22 L62 48 L84 14 L132 68 Z" ' + S + '/>' +
+      '<path d="M84 14 L74 30 L88 26 L96 34" ' + S + '/>';
+  } else if (kind === 'chip') {
+    body = '<rect x="38" y="20" width="64" height="52" rx="6" ' + S + '/><rect x="54" y="34" width="32" height="24" rx="3" ' + S + '/>' +
+      '<path d="M48 20 L48 10 M70 20 L70 10 M92 20 L92 10 M48 82 L48 72 M70 82 L70 72 M92 82 L92 72 M38 32 L28 32 M38 46 L28 46 M102 32 L112 32 M102 46 L112 46" ' + S + '/>';
+  } else if (kind === 'ship') {
+    body = '<path d="M14 58 L126 58 L112 76 L28 76 Z" ' + S + '/>' +
+      '<rect x="34" y="38" width="24" height="18" ' + S + '/><rect x="62" y="38" width="24" height="18" ' + S + '/><rect x="48" y="20" width="24" height="16" ' + S + '/>' +
+      '<path d="M8 84 C20 78 32 90 44 84 C56 78 68 90 80 84 C92 78 104 90 116 84" ' + S + '/>';
+  } else if (kind === 'crane') {
+    body = '<path d="M30 78 L30 14 L118 14 M30 14 L62 44 M30 44 L62 44 M18 78 L42 78 M18 42 L42 42" ' + S + '/>' +
+      '<path d="M104 14 L104 34 M94 34 L114 34 L110 48 L98 48 Z" ' + S + '/>';
+  } else if (kind === 'leaf') {
+    body = '<path d="M24 72 C24 34 58 12 118 10 C114 52 84 76 40 76" ' + S + '/>' +
+      '<path d="M28 70 C52 46 84 28 112 16" ' + S + '/>';
+  } else if (kind === 'paper') {
+    body = '<rect x="36" y="14" width="52" height="64" rx="3" ' + S + '/>' +
+      '<path d="M46 30 L78 30 M46 42 L78 42 M46 54 L68 54" ' + S + '/>' +
+      '<path d="M70 14 L88 32 L70 32 Z" ' + S + '/>';
+  } else if (kind === 'gear') {
+    body = '<circle cx="70" cy="42" r="17" ' + S + '/><circle cx="70" cy="42" r="6" ' + S + '/>' +
+      '<path d="M70 12 L70 24 M70 60 L70 72 M40 42 L52 42 M88 42 L100 42 M49 21 L57 29 M83 55 L91 63 M91 21 L83 29 M57 55 L49 63" ' + S + '/>';
+  }
+  return '<g transform="translate(' + (W - 176) + ',28)" opacity=".95" pointer-events="none">' + body + '</g>';
+}
+
 export function renderInstrumentSvg(inst, opts) {
   var o = opts || {};
   var W = o.width || 560, H = o.height || 200;
@@ -236,6 +293,8 @@ export function renderInstrumentSvg(inst, opts) {
   else if (inst.cat === 'Deposits & Money Market') scene = inst.classKey === 'money' ? sceneWaves(W, H, color, rng) : sceneStacks(W, H, color, rng);
   else if (inst.cat === 'Gold, Commodities & Crypto') scene = inst.slug === 'energy-commodity-proxy' ? sceneBarrel(W, H, color, rng) : sceneIngots(W, H, color, rng, inst.classKey === 'crypto', inst.ticker);
   else scene = sceneStacks(W, H, color, rng);
+  var motif = MOTIFS[inst.slug];
+  if (motif) scene += drawMotif(motif, W, H, color);
   var dots = [1, 2, 3, 4, 5].map(function (i) {
     return '<circle cx="' + (W - 78 + i * 13) + '" cy="' + (H - 18) + '" r="4" fill="' + (i <= (inst.risk || 3) ? color : 'rgba(128,128,140,.35)') + '"/>';
   }).join('');

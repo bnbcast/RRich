@@ -210,6 +210,26 @@ t('parseAllocationRules v3 interpreter semantics', () => {
   assert.equal(r.conditionals[1].action, 'min');
   const empty = L.parseAllocationRules('');
   assert.equal(empty.equalize, false);
+  // Interpreter trace: target -> conditional cap -> lock pool normalize.
+  const exec = L.executeRules(r, [
+    { slug: 'voo', ticker: 'VOO', weight: 25 }, { slug: 'bbca', ticker: 'BBCA', weight: 25 },
+    { slug: 'rdpu', ticker: 'RDPU', weight: 50 }
+  ]);
+  assert.ok(exec.steps.length >= 4, 'steps=' + exec.steps.length);
+  assert.ok(exec.steps.some((s) => /add VOO/.test(s.label)));
+  assert.ok(exec.steps.some((s) => /does not fire|fires/.test(s.label)));
+  const wsum = exec.weights.reduce((s, x) => s + x.weight, 0);
+  approx(wsum, 100, 1e-9);
+  const locked = L.executeRules(L.parseAllocationRules('lock RDPU\nVOO target 30%'), [
+    { slug: 'voo', ticker: 'VOO', weight: 50 }, { slug: 'rdpu', ticker: 'RDPU', weight: 50 }
+  ]);
+  approx(locked.weights.find((x) => x.slug === 'rdpu').weight, 50, 1e-9);
+  approx(locked.weights.find((x) => x.slug === 'voo').weight, 50, 1e-9);
+  const eq = L.executeRules(L.parseAllocationRules('equalize'), [
+    { slug: 'a', ticker: 'AAA', weight: 80 }, { slug: 'b', ticker: 'BBB', weight: 10 }, { slug: 'c', ticker: 'CCC', weight: 10 }
+  ]);
+  eq.weights.forEach((x) => approx(x.weight, 100 / 3, 1e-9));
+  assert.equal(L.executeRules(null, []), null);
   assert.deepEqual(empty.adds, {});
   assert.deepEqual(empty.conditionals, []);
 });

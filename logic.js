@@ -515,7 +515,7 @@
   }
   function parseAllocationRules(text) {
     if (typeof text !== 'string') return null;
-    var weights = {}, bandPp = 5, errors = [], duplicates = [], locks = [], mins = {}, maxs = {}, adds = {}, conditionals = [], equalize = false, presetRef = '', lines = text.split(/\r?\n/);
+    var weights = {}, bandPp = 5, errors = [], duplicates = [], locks = [], mins = {}, maxs = {}, adds = {}, conditionals = [], equalize = false, presetRef = '', weightLines = {}, addLines = {}, lines = text.split(/\r?\n/);
     function num(s) { return parseFloat(String(s).replace(',', '.')); }
     function stripComment(line) {
       var inQ = false, i;
@@ -558,7 +558,7 @@
       if (mAdd) {
         var addTk = mAdd[1].replace(/^"|"$/g, '').toUpperCase(), addVal = num(mAdd[2]);
         if (!(addVal >= 0) || addVal > 100) errors.push({ line: lineNo, text: raw.trim(), reason: 'add amount must be between 0 and 100', hint: 'Try: add ' + addTk + ' 5%' });
-        else adds[addTk] = (adds[addTk] || 0) + addVal;
+        else { adds[addTk] = (adds[addTk] || 0) + addVal; addLines[addTk] = lineNo; }
         return;
       }
       var mBand = line.match(/^band\s*:?\s+(\d+(?:[.,]\d+)?)\s*(?:pp|%)?$/i);
@@ -580,6 +580,7 @@
           errors.push({ line: lineNo, text: raw.trim(), reason: ticker + ' appears twice — keeping the last value', hint: 'Remove one of the ' + ticker + ' lines' });
         }
         weights[ticker] = val;
+        weightLines[ticker] = lineNo;
         return;
       }
       errors.push({ line: lineNo, text: raw.trim(), reason: 'could not parse this line', hint: 'Use: TICKER target 20%  (or TICKER: 20%, or "IDX30 ETF" 30%)' });
@@ -587,7 +588,93 @@
     var total = 0;
     Object.keys(weights).forEach(function (k) { total += weights[k]; });
     if (total > 100.0001) errors.push({ line: 0, text: '', reason: 'targets total ' + total.toFixed(1) + '% (>100%)', hint: 'Reduce somewhere by ' + (total - 100).toFixed(1) + 'pp' });
-    return { weightsByTicker: weights, bandPp: bandPp, errors: errors, duplicates: duplicates, totalPct: total, locks: locks, mins: mins, maxs: maxs, adds: adds, equalize: equalize, presetRef: presetRef, conditionals: conditionals };
+    return { weightsByTicker: weights, bandPp: bandPp, errors: errors, duplicates: duplicates, totalPct: total, locks: locks, mins: mins, maxs: maxs, adds: adds, equalize: equalize, presetRef: presetRef, conditionals: conditionals, weightLines: weightLines, addLines: addLines };
+  }
+  /* Full Rules interpreter: executes a parsed script over a universe of
+     {slug,ticker,weight} and returns a per-statement trace. Pure and
+     deterministic — the Studio's stepped runner consumes steps[] one by one,
+     the instant Apply button jumps to the final step. Unknown tickers are
+     ignored here (the Studio surfaces them as errors). Locked tickers keep
+     their current weight (opts.currentWeightsBySlug) or universe weight. */
+  function executeRules(parsed, universe, opts) {
+    if (!parsed || !Array.isArray(universe) || !universe.length) return null;
+    opts = opts || {};
+    var currentBySlug = opts.currentWeightsBySlug || {};
+    var lockSet = {};
+    (parsed.locks || []).forEach(function (t) { lockSet[String(t).toUpperCase()] = true; });
+    var work = universe.map(function (u) {
+      return { slug: u.slug, ticker: String(u.ticker || '').toUpperCase(), weight: u.weight };
+    });
+    var desired = {}, steps = [];
+    function snapshot(label, line) {
+      steps.push({
+        label: label, line: line || 0,
+        weights: work.map(function (w) { return { slug: w.slug, ticker: w.ticker, weight: desired[w.slug] }; })
+      });
+    }
+    function isLocked(tk) { return !!lockSet[tk]; }
+    // Baseline: locks keep current, equalize shares evenly, else universe weight.
+    work.forEach(function (w) {
+      if (isLocked(w.ticker)) desired[w.slug] = isNum(currentBySlug[w.slug]) ? currentBySlug[w.slug] : w.weight;
+      else if (parsed.equalize) desired[w.slug] = 100 / work.length;
+      else desired[w.slug] = w.weight;
+    });
+    if (parsed.equalize) snapshot('Equalize baseline (' + work.length + ' holdings)', 0);
+    // Target statements, in script line order.
+    var targetOrder = work.filter(function (w) { return parsed.weightsByTicker && parsed.weightsByTicker[w.ticker] != null; });
+    targetOrder.sort(function (a, b) { return ((parsed.weightLines || {})[a.ticker] || 0) - ((parsed.weightLines || {})[b.ticker] || 0); });
+    targetOrder.forEach(function (w) {
+      if (isLocked(w.ticker)) { snapshot(w.ticker + ' target skipped (locked)', (parsed.weightLines || {})[w.ticker] || 0); return; }
+      desired[w.slug] = parsed.weightsByTicker[w.ticker];
+      snapshot(w.ticker + ' target ' + parsed.weightsByTicker[w.ticker] + '%', (parsed.weightLines || {})[w.ticker] || 0);
+    });
+    // Add statements (+pp).
+    work.forEach(function (w) {
+      if (!parsed.adds || parsed.adds[w.ticker] == null) return;
+      if (isLocked(w.ticker)) { snapshot('add ' + w.ticker + ' skipped (locked)', (parsed.addLines || {})[w.ticker] || 0); return; }
+      desired[w.slug] = Math.max(0, desired[w.slug] + parsed.adds[w.ticker]);
+      snapshot('add ' + w.ticker + ' +' + parsed.adds[w.ticker] + 'pp -> ' + desired[w.slug].toFixed(1) + '%', (parsed.addLines || {})[w.ticker] || 0);
+    });
+    // Conditionals against desired weights, script order.
+    (parsed.conditionals || []).forEach(function (cond) {
+      var srcW = null, tgtW = null, i;
+      for (i = 0; i < work.length; i++) {
+        if (work[i].ticker === cond.ticker) srcW = work[i];
+        if (work[i].ticker === cond.targetTicker) tgtW = work[i];
+      }
+      if (!srcW || !tgtW) { snapshot('if ' + cond.ticker + '… skipped (ticker not in portfolio)', cond.line || 0); return; }
+      var srcVal = desired[srcW.slug];
+      var fires = cond.op === 'above' ? srcVal > cond.threshold : srcVal < cond.threshold;
+      var label = 'if ' + cond.ticker + ' ' + cond.op + ' ' + cond.threshold + '% (' + srcVal.toFixed(1) + '%) -> ' + (fires ? 'fires: ' + cond.action + ' ' + cond.targetTicker + ' ' + cond.value + '%' : 'does not fire');
+      if (fires && !isLocked(cond.targetTicker)) {
+        if (cond.action === 'max') desired[tgtW.slug] = Math.min(desired[tgtW.slug], cond.value);
+        else if (cond.action === 'min') desired[tgtW.slug] = Math.max(desired[tgtW.slug], cond.value);
+        else desired[tgtW.slug] = cond.value;
+      } else if (fires && isLocked(cond.targetTicker)) label += ' (locked, skipped)';
+      snapshot(label, cond.line || 0);
+    });
+    // Locks / bounds / normalize pool.
+    var lockedSum = 0;
+    work.forEach(function (w) { if (isLocked(w.ticker)) lockedSum += desired[w.slug]; });
+    var pool = Math.max(0, 100 - lockedSum);
+    var unlocked = work.filter(function (w) { return !isLocked(w.ticker); });
+    function scalePool() {
+      var s = 0;
+      unlocked.forEach(function (w) { s += desired[w.slug]; });
+      if (s > 0) unlocked.forEach(function (w) { desired[w.slug] *= pool / s; });
+      else if (unlocked.length) unlocked.forEach(function (w) { desired[w.slug] = pool / unlocked.length; });
+    }
+    var bounded = false;
+    unlocked.forEach(function (w) {
+      if (parsed.mins && parsed.mins[w.ticker] != null && desired[w.slug] < parsed.mins[w.ticker]) { desired[w.slug] = parsed.mins[w.ticker]; bounded = true; }
+      if (parsed.maxs && parsed.maxs[w.ticker] != null && desired[w.slug] > parsed.maxs[w.ticker]) { desired[w.slug] = parsed.maxs[w.ticker]; bounded = true; }
+    });
+    scalePool();
+    snapshot((parsed.locks && parsed.locks.length ? 'Locks held (' + parsed.locks.join(', ') + '), ' : '') + (bounded ? 'min/max bounds applied, ' : '') + 'normalize unlocked to ' + pool.toFixed(1) + '% pool', 0);
+    return {
+      weights: work.map(function (w) { return { slug: w.slug, ticker: w.ticker, weight: desired[w.slug] }; }),
+      steps: steps, lockedSum: lockedSum, pool: pool
+    };
   }
   function feeAdjustedReturn(grossReturn, annualFee) {
     if (!isNum(grossReturn) || !isNum(annualFee)) return null;
@@ -612,6 +699,6 @@
     monteCarloBand: monteCarloBand, growthOf100: growthOf100, quantile: quantile,
     riskContributions: riskContributions, driftAfterGrowth: driftAfterGrowth,
     rebalanceBandOf: rebalanceBandOf, rebalanceTrades: rebalanceTrades,
-    parseAllocationRules: parseAllocationRules, feeAdjustedReturn: feeAdjustedReturn
+    parseAllocationRules: parseAllocationRules, executeRules: executeRules, feeAdjustedReturn: feeAdjustedReturn
   };
 });

@@ -423,6 +423,7 @@ function Article({ slug, onToast }) {
           <h2 id="art-risks">How to think about it</h2>
           <p>{c.rationale}</p>
           {c.how && (<><h3 style={{ fontSize: 16, margin: '18px 0 8px' }}>How it works / what to check</h3><p>{c.how}</p></>)}
+          {c.deep && (<><h3 style={{ fontSize: 16, margin: '18px 0 8px' }}>Deep dive</h3><p>{c.deep}</p></>)}
           <div className="two-col">
             <div className="mini-card glass"><h3>Potential strengths</h3><ul>{(c.pros || []).map((x, i) => <li key={i}>{x}</li>)}{!(c.pros || []).length && <li>See the rationale above.</li>}</ul></div>
             <div className="mini-card glass"><h3>Key risks</h3><ul>{(c.keyRisks || []).map((x, i) => <li key={i}>{x}</li>)}{!(c.keyRisks || []).length && <li>General market risk applies.</li>}</ul></div>
