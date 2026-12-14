@@ -159,7 +159,17 @@
     asii: 'Astra\u2019s conglomerate discount is the debate: sum-of-the-parts (autos, finance, heavy equipment, plantations, infrastructure stakes) versus the traded price. Segment earnings rotate — autos one cycle, coal equipment the next — making consolidated growth look smoother than any part. Governance and capital allocation at the parent decide whether the discount earns its keep.',
     unvr: 'Unilever Indonesia sells necessities at premium brand margins, which makes it a purchasing-power proxy for Indonesian consumers. When wallets tighten, volumes fall before prices do; when input costs spike, margins absorb the shock first. Watch the price-vs-volume split — it tells you whether growth is real or inflation in disguise.',
     antm: 'ANTM is a levered play on nickel and gold with smelter downstreaming as the value-creation claim. Reserve quality, ore grade, and project capex overruns decide whether a commodity rally becomes free cash flow or just revenue. State ownership aligns it with downstreaming policy — and ties its capex to national priorities.',
-    klbf: 'Kalbe blends three businesses: branded prescription pharma (steady, regulated), consumer health (brand-driven), and distribution (scale-driven, thin margin). The mix dampens cycles but caps excitement. Receivables and inventory discipline in distribution are the operational tell — growth bought with working capital is not growth.'
+    klbf: 'Kalbe blends three businesses: branded prescription pharma (steady, regulated), consumer health (brand-driven), and distribution (scale-driven, thin margin). The mix dampens cycles but caps excitement. Receivables and inventory discipline in distribution are the operational tell — growth bought with working capital is not growth.',
+    bmri: 'Bank Mandiri\u2019s debate is concentration quality: large corporate exposures, state-linked borrowers, and lumpy treasury income vs a genuinely improving retail/digital franchise. Through-cycle credit cost in commodity-linked lending is the number that decides whether the premium multiple is earned or merely inherited from the state-bank halo.',
+    icbp: 'ICBP is a volume compounder in a low-growth staple: noodles penetrate every income level, which caps both downside and upside. The margin story is wheat and FX; the growth story is adjacencies (dairy, snacks, overseas plants). Premiumization within noodles matters more than headline tonnage.',
+    pgas: 'PGAS sits between regulated tariffs and market-priced gas supply — a spread business wearing a utility costume. Volume growth from new pipelines and LNG regasification competes with legacy distribution decline. Cash conversion and capex discipline separate a utility-like compounder from a project story.',
+    untr: 'UNTR monetizes other miners\u2019 capex: equipment sales upfront, parts and contracting as the annuity. Its earnings therefore lead mining sentiment by a quarter and lag coal prices by a contract cycle. The Komatsu ecosystem and Pama contracting quality are the moats; coal price is the weather.',
+    'id-bond-fund': 'An Indonesia bond fund\u2019s return is mostly duration: when Bank Indonesia cuts, NAVs jump; when it hikes, they sag. Duration, credit mix (sovereign vs corporate), and fees explain nearly all dispersion between funds. Chasing last year\u2019s best-performing bond fund is chasing last year\u2019s rate path.',
+    'dividend-equity-fund': 'Dividend funds sell regularity, but distributions are managed by company boards, not promises. The right lens is total return plus payout coverage from earnings — a high yield funded by asset sales is borrowing from tomorrow. Sector concentration (banks, utilities, telecom) is the hidden risk in the income stream.',
+    'us-treasury-etf': 'A T-bill ETF is dollar cash with a ticker. In USD it is nearly boring by design; translated to rupiah it becomes a currency position with a bond attached. The only sound use case is matching USD liabilities or spending — holding it as an IDR savings substitute imports FX volatility for no IDR purpose.',
+    'reit-etf': 'REITs convert property leases into listed equity — with equity volatility glued on top. Rates drive both sides: discount rates for property values and borrowing costs for landlords. Occupancy and lease expiry explain the next two years; cap-rate shifts explain the next five.',
+    'sukuk-retail-st': 'ST sukuk trades liquidity for a floored floating return: you cannot sell it, you can only redeem early within rules after year one. That lock-in is the product. Investors who might need the money mid-tenor should choose SR (tradable) or deposits instead — the floor pays you for a commitment you must honor.',
+    'physical-silver': 'Silver is gold\u2019s volatile industrial cousin: solar and electronics demand on one side, mine supply and speculation on the other. Retail spreads and storage bulk per unit value make small holdings especially inefficient. It diversifies differently than gold precisely because it misbehaves differently.'
   };
   CORE.forEach(function (c) { if (DEEP[c.slug]) c.deep = DEEP[c.slug]; });
 
@@ -325,6 +335,122 @@
     ['XEL', 'Xcel Energy', 'Utilities · Electric/Gas', 2, 0.16, 0.07], ['YUM', 'Yum! Brands', 'Consumer Discretionary · Restaurants', 3, 0.22, 0.09],
     ['ZTS', 'Zoetis', 'Healthcare · Animal Health', 3, 0.20, 0.09]
   ];
+  /* Slug-specific analyst lens + watch item: [lens, watch]. Applied to extras at
+     build time and to originals after the sources pass. Business-descriptor level
+     only — no financial figures or forecasts. */
+  var SPECIFIC = {
+    aapl: ['Installed-base monetization (Services mix, upgrade cycle)', 'Services growth vs iPhone saturation; China/supply exposure'],
+    amzn: ['AWS cloud + high-margin ads subsidizing retail logistics', 'AWS growth deceleration; capex intensity for AI infrastructure'],
+    googl: ['Search advertising cash engine funding Cloud/AI bets', 'Antitrust remedies; AI answers compressing search economics'],
+    meta: ['Family of Apps ad machine vs Reality Labs spend', 'Capex glidepath for AI; family-app engagement among younger cohorts'],
+    tsla: ['EV volume/pricing vs energy/robotaxi optionality', 'Price cuts vs margin; regulatory/liability headlines'],
+    avgo: ['Custom AI accelerators + VMware software annuity', 'Customer concentration in AI programs; VMware churn post-acquisition'],
+    amd: ['Data-center CPU/GPU share gains vs NVIDIA', 'AI accelerator ramp credibility vs roadmap slips'],
+    cost: ['Membership warehouse: renewal rates drive the model', 'Traffic/ticket split; wage and shrink pressure'],
+    wmt: ['Grocery scale + Walmart+ / ads / marketplace mix shift', 'Wage inflation; discretionary mix recovery'],
+    hd: ['Housing turnover and pro-contractor demand', 'Ticket deflation vs transaction recovery'],
+    mcd: ['Royalty/franchise economics, not restaurant margins', 'Value-menu traffic in a pressured consumer'],
+    sbux: ['Store expansion (esp. China) vs same-store traffic', 'Premium pricing power; Barista labor costs'],
+    nke: ['Brand heat vs On/Hoka rotation in running', 'China demand; inventory/promotion depth'],
+    bkng: ['Room-night growth and connected-trip (flights) attach', 'Regulatory scrutiny of platform fees'],
+    abnb: ['Supply growth (hosts) vs nights/ticket', 'Regulatory limits in big cities; travel normalization'],
+    uber: ['Mobility margins + freight recovery + delivery synergy', 'Autonomous-vehicle disruption risk to driver model'],
+    dash: ['Restaurant marketplace take-rate vs DashPass retention', 'New verticals (convenience/grocery) unit economics'],
+    snow: ['Consumption-based revenue: usage growth is the product', 'Large-customer concentration; AI product attach'],
+    pltr: ['Government contracts converting to commercial AI platform', 'Rule-of-40 durability vs valuation expectations'],
+    crwd: ['Platform consolidation (endpoint to cloud security)', 'Incident/outage reputational risk; retention'],
+    panw: ['Platformization: consolidating security spend per customer', 'Billings growth vs large-deal lumpiness'],
+    net: ['Edge network monetization beyond CDN commodity pricing', 'AI inference at the edge adoption curve'],
+    ddog: ['Observability attach: logs/APM/security per customer', 'Consumption slowdowns in tech customer bases'],
+    crm: ['Seat growth maturing into Agentforce/AI monetization', 'Large-deal cycle; marketing-cloud competition'],
+    adbe: ['Creative Cloud annuity shifting to AI monetization (Firefly)', 'GenAI pricing power vs free tools'],
+    intu: ['TurboTax/QuickBooks seasonal cash machine + AI assistants', 'Consumer tax-season variance; small-business credit'],
+    isrg: ['da Vinci procedure growth + service annuity', 'Hospital capex cycles; competitor systems'],
+    regn: ['Dupixent royalty economics (with Sanofi split)', 'Eylea competition; pipeline concentration'],
+    vrtx: ['CF franchise dominance funding pipeline diversification', 'Pain program trial readouts'],
+    biib: ['Legacy MS erosion vs Alzheimer franchise (Leqembi partner split)', 'Pipeline execution after patent cliffs'],
+    mrna: ['COVID revenue normalization vs platform pipeline (flu/RSV)', 'Trial success rates; manufacturing scale-down costs'],
+    lly: ['Incretin (GLP-1) capacity race vs competitors', 'Supply expansion execution; pricing/political risk'],
+    unh: ['UHC medical costs vs Optum services growth', 'Medical loss ratio trends; Medicare Advantage policy'],
+    pfe: ['Post-COVID revenue cliff vs oncology/immunology pipeline', 'Seagen/manufacturing integration; patent losses late decade'],
+    abt: ['Diabetes devices (FreeStyle Libre) + diagnostics recovery', 'Nutrition recalls/quality events history'],
+    jnj: ['MedTech recovery + innovative medicine post-Kenvue split', 'Tal­c/litigation overhang legacy disclosures'],
+    pg: ['Organic growth via pricing power in household staples', 'Commodity/FX pass-through; emerging-market volume'],
+    xom: ['Upstream Permian/Guyana growth + energy products margins', 'Oil price deck; capex discipline vs rivals'],
+    cvx: ['Permian + Chevron Phillips chemicals; Hess arbitration overhang', 'Acquisition closing risk; decline rates'],
+    cop: ['Pure-play E&P leverage to oil; Marathon Oil assets', 'Breakeven discipline through price troughs'],
+    slb: ['Oilfield services pricing + digital (production software)', 'International activity cycles; energy-transition revenue'],
+    eog: ['Shale inventory quality (Powder River/Utica depth)', 'Gas/oil mix vs commodity spreads'],
+    hal: ['North America frac pricing and international growth', 'Midstream/electrification revenue mix'],
+    ko: ['Pricing power + bottler execution in concentrate model', 'Emerging-market FX; sugar/health regulation'],
+    pep: ['Snacks/beverage pricing vs volume elasticity', 'Quaker/performance-nutrition softness'],
+    dis: ['Parks margin engine subsidizing streaming transition', 'ESPN DTC launch; succession/creative slate'],
+    csco: ['Networking refresh + Splunk/security recurring mix', 'Enterprise capex digestion; AI ethernet claims'],
+    ibm: ['Watsonx/hybrid cloud consulting vs legacy runoff', 'GenAI consulting bookings conversion'],
+    orcl: ['OCI backlog (RPO) from AI training demand', 'Customer concentration in backlog; debt-funded capex'],
+    qcom: ['Handset recovery + autos/IoT diversification', 'Apple modem in-sourcing; China exposure'],
+    txn: ['Analog leadership through inventory correction cycles', 'China industrial demand; fab capex depreciation'],
+    bris: ['Largest Islamic bank: CASA franchise + hajj ecosystem', 'Financing growth vs NPF in consumer segments'],
+    bbni: ['Wholesale anchors plus growing retail/digital (wondr)', 'Corporate credit concentration; state-bank policy'],
+    isat: ['Indosat+Tri merger synergies and network integration', 'Price competition; capex for 5G/fiber'],
+    indf: ['Noodles-to-agri chain: instant noodles cash engine', 'Wheat/FX input costs; Bogasari volume'],
+    smgr: ['Cement pricing discipline vs oversupply; export/logistics', 'Energy (coal) cost pass-through; state projects'],
+    intp: ['HeidelbergCement parentage; Java/non-Java volume mix', 'Toll/self-build demand; fuel costs'],
+    adro: ['Alamtri transition: coal cash funding new energy ventures', 'Coal price normalization; EV/battery investments'],
+    ptba: ['Low-cost thermal coal with historically generous payouts', 'Domestic market obligation (DMO) vs export mix'],
+    inco: ['/metallurgical nickel supply chain (Vale parent)', 'HPAL project execution; ore reserves'],
+    mdka: ['Copper/gold production (Tujuh Bukit) + smelter projects', 'Grade decline; permitting/ESG scrutiny'],
+    ammn: ['Batu Hijau copper/gold scale + Elang mine expansion', 'Copper price leverage; capex for smelter/expansion'],
+    pwon: ['Surabaya/Jakarta mall + office + residential mix', 'Consumer footfall; recurring income share'],
+    jsmr: ['Toll-road traffic growth across Java/Sumatra concessions', 'Rate hikes (tariff) approvals; leverage'],
+    tbig: ['Tower tenancy ratio and fiber adjacency', 'Carrier capex cycles (4G→5G densification)'],
+    towr: ['Tower leasing with XL/Indosat tenancy concentration', 'Fiber rollout diverting from towers'],
+    amrt: ['Indomaret minimarket density: store growth + basket', 'Yomart/competition; wage/minimum-wage pressure'],
+    midi: ['Alfamidi mid-size format in lower-density areas', 'Cannibalization vs Alfamart (same group)'],
+    scma: ['SCTV/Indosiar ad cyclicality + digital (Vidio) pivot', 'FTA ad market share vs digital platforms'],
+    mncn: ['RCTI-led media: FTA ads + pay-TV/digital subs', 'Ad market recovery; content costs'],
+    bird: ['Taxi fleet electrification and Bluebird Kirim logistics', 'Ride-hailing competition; driver supply'],
+    kaef: ['SOE pharma: generics, vaccines, retail (Kimia Farma Apotek)', 'Government receivables; BPJS payment cycles'],
+    heal: ['Hermina hospital occupancy and JKN mix', 'Doctor capacity expansion; BPJS claim delays'],
+    hexa: ['Komatsu equipment sales tied to mining capex', 'Used-equipment values; rental utilization'],
+    gjtl: ['Tire volumes: OEM vs replacement mix, rubber costs', 'Export demand (US/EU) and trade measures'],
+    jrpt: ['Bintaro Jaya township: residential + commercial leasing', 'Mortgage rates; land-bank monetization pace'],
+    mtla: ['Intiland mixed-use (offices/residential) in Surabaya/Jakarta', 'Presales collection rates; refinancing'],
+    ssia: ['Industrial estate land sales (Surya Cipta) + utilities', 'Tenant capex decisions; land price discipline'],
+    adhi: ['State contractor backlog (IKN/infrastructure) receivables', 'Working-capital stretch on government projects'],
+    ptpp: ['PP construction backlog incl. toll/energy projects', 'Receivables aging; subsidiary debt'],
+    wika: ['Wijaya Karya: EPC backlog vs leverage and divestments', 'Project delays; energy-transition order mix'],
+    emtk: ['SCTV group + digital investments (Bukalapak stake history)', 'Investment portfolio mark-to-market swings'],
+    agii: ['Industrial gases (Samator): on-site vs merchant mix', 'Energy prices (gas feedstock); anchor customers'],
+    akra: ['Fuel distribution + AKR land/industrial estates (JIIPE)', 'Diesel demand; trading margin cyclicality'],
+    elsa: ['Elnusa oilfield services + logistics parts', 'Pertamina capex linkage; seismic demand'],
+    enrg: ['Energi Mega: oil/gas production + geothermal optionality', 'Field decline; partner/project risks'],
+    essa: ['LPG/chemicals (Surya Esa): ammonia/LPG capacity', 'Commodity spreads (LPG-ammonia); plant outages'],
+    fast: ['KFC Indonesia franchise: store count vs ticket', 'Chicken/input costs; brand competition'],
+    film: ['MD Pictures slate economics: box office vs OTT licensing', 'Hit concentration; production cost inflation'],
+    hero: ['Hero Supermarket remaking around Guardian/IKEA formats', 'Grocery share loss to minimarkets/e-commerce'],
+    kino: ['Kino consumer brands: personal care + food/drink', 'Distribution reach remains the constraint'],
+    lppf: ['Matahari department stores: Lebaran seasonality', 'Mall footfall vs online shift; supplier terms'],
+    main: ['Malindo feedmill: poultry integration (feed→broiler)', 'Corn/soymeal costs; livebird prices'],
+    mapa: ['MAP retail: brand boutiques and sports (Sports Station)', 'Discretionary wallet share; inventory markdowns'],
+    mlbi: ['Multi Bintang (Heineken brands): on-trade recovery', 'Excise regulation; tourism-linked demand'],
+    roti: ['Sari Roti bread: modern-trade volume and routing', 'Wheat costs; impulse-channel competition'],
+    ultj: ['Ultra Milk UHT: school/mom segment dominance', 'Fresh-milk input prices; distributor execution'],
+    smar: ['Sinar Mas palm oil: CPO leverage + refining', 'Export levy/tax policy; BSPO/ESG buyers'],
+    simp: ['IndoAgri (Salim): plantations + Bogasari adjacency', 'CPO price; plasma/smallholder dynamics'],
+    sgro: ['Sampoerna Agro: oil palm + seeds (Sriwijaya)', 'CPO/weather (El Nino) yields'],
+    tkIM: ['Tjiwi Kimia pulp/paper exports: China demand', 'Pulp prices; FX translation on USD debt'],
+    powr: ['Cikarang Listrindo: industrial power + steam sales', 'Gas supply pricing; tenant occupancy in estates'],
+    raja: ['Rukun Raharja gas trading/network (Samudera Energi)', 'Gas allocation/pricing policy'],
+    rals: ['Ramayana department stores: value-segment malls', 'Lebaran seasonality; private-label mix'],
+    supr: ['Solusi Tunas Pratama towers/fiber after XL sale history', 'Tenancy churn; refinancing costs'],
+    tcid: ['Mandom cosmetics (Gatsby/Pixy): Japan parentage tech', 'Yen/input costs; modern-trade execution'],
+    unic: ['Unggul Indah: chemical inputs (pharma/cosmetics grade)', 'FX on imported feedstock; customer concentration'],
+    wege: ['Wika Gedung: building construction selectiveness', 'Government project payment cycles'],
+    wins: ['Wintermar offshore vessels: charter rates recovery', 'Utilization/day-rate cycle in oil & gas'],
+    wood: ['Integra furniture: export (US/EU) housing-linked demand', 'Freight costs; US housing turnover'],
+    wskt: ['Waskita: toll-road divestment program vs debt load', 'Project completion/receivables; state support terms']
+  };
   var EXTRA_NOTES = {
     excl: ' Note: XLSMART was formed by the XL Axiata–Smartfren merger (ticker EXCL retained) — verify current corporate identity in IDX disclosures.',
     aces: ' Note: Ace Hardware stores have been rebranding to AZKO; the listed issuer remains Ace Hardware Indonesia (ACES) — verify store-banner details in disclosures.',
@@ -352,10 +478,10 @@
     var slugKey = tk.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     if (CORE.some(function (x) { return x.slug === slugKey; })) slugKey += (currency === 'IDR' ? '-idx' : '-us');
     CORE.push(inst({
-      slug: slugKey, ticker: tk, name: nm, cat: 'Stocks', classKey: classKey, sector: sector,
+      slug: slugKey, _specificApplied: true, ticker: tk, name: nm, cat: 'Stocks', classKey: classKey, sector: sector,
       market: market, currency: currency, risk: row[3], expReturn: row[5], vol: row[4],
       summary: nm + ' (' + tk + ') — ' + sector + ' company listed on ' + market + '. Illustrative long-run assumptions; single-stock risk applies in full.',
-      lead: nm + ' operates in the ' + sector + ' sector and is listed on ' + market + ' (currency ' + currency + '). This concise core article records its category, indicative risk/volatility archetype, and key single-stock warnings; the annual report and ' + (currency === 'IDR' ? 'IDX disclosures are' : 'SEC filings are') + ' the authoritative documents.' + (EXTRA_NOTES[slugKey] || ''),
+      lead: nm + ' operates in the ' + sector + ' sector and is listed on ' + market + ' (currency ' + currency + '). This concise core article records its category, indicative risk/volatility archetype, and key single-stock warnings; the annual report and ' + (currency === 'IDR' ? 'IDX disclosures are' : 'SEC filings are') + ' the authoritative documents.' + (EXTRA_NOTES[slugKey] || '') + (SPECIFIC[slugKey] ? ' Analyst lens: ' + SPECIFIC[slugKey][0] + '.' : ''),
       how: howText,
       rationale: isFin
         ? 'Bank/payment economics tied to credit and transaction volumes; earnings swing with the financial cycle.'
@@ -363,7 +489,7 @@
       keyRisks: ['Single-name concentration', 'Sector cycle swings', 'Earnings disappointment'].concat(currency === 'USD' ? ['USD/IDR moves for IDR-based investors'] : []),
       pros: ['Direct ownership of a listed company', currency === 'IDR' ? 'IDR-denominated, no FX layer' : 'Global large-cap exposure'],
       suitableFor: 'Single-stock sleeves only with deliberate sizing; prefer diversified funds for core exposure.',
-      specs: [['Sector', sector], ['Market', market], ['Currency', currency], ['Article type', 'Concise core article'], ['Data policy', 'Illustrative assumptions — verify in filings'], ['Check first', 'Annual report + latest disclosures']]
+      specs: [['Sector', sector], ['Market', market], ['Currency', currency], ['Article type', 'Concise core article'], ['Data policy', 'Illustrative assumptions — verify in filings'], ['Check first', 'Annual report + latest disclosures']].concat(SPECIFIC[slugKey] ? [['Analyst lens', SPECIFIC[slugKey][0]], ['Watch item', SPECIFIC[slugKey][1]]] : [])
     }));
   }
   IDX_EXTRA.forEach(function (r) { pushExtraStock(r, 'IDX', 'IDR', 'equityID'); });
@@ -374,6 +500,14 @@
     else if (c.market === 'IDX') c.sources = [IDX_SRC];
     else if (c.currency === 'IDR' && (c.cat === 'Bonds' || c.cat === 'Sukuk' || c.cat === 'Mutual Funds & ETFs' || c.cat === 'Deposits & Money Market')) c.sources = [OJK_SRC];
     else c.sources = [];
+  });
+  CORE.forEach(function (c) {
+    var sp = SPECIFIC[c.slug];
+    if (sp && !c._specificApplied) {
+      c._specificApplied = true;
+      c.specs = (c.specs || []).concat([['Analyst lens', sp[0]], ['Watch item', sp[1]]]);
+      if (c.lead) c.lead += ' Analyst lens: ' + sp[0] + '.';
+    }
   });
 
   function cloneVariant(family, slug, name, patch, deltaSpecs) {

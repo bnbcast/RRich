@@ -128,7 +128,8 @@ const RULE_TEMPLATES = [
   { id: 'preservation', label: 'Preservation', code: '# Preservation\nRDPU target 35%\nTD target 35%\nFR target 20%\nRD-EMAS target 10%\nband 3pp' },
   { id: 'lockedcore', label: 'Locked core (lock/min/max)', code: '# Keep cash locked, floor equity exposure\nlock RDPU\nVOO target 30%\nmin VOO 20%\nmax QQQ 15%\n"IDX30 ETF" target 25%\nband 5pp' },
   { id: 'interpreter', label: 'Interpreter tour (preset/add/if)', code: '# Full semantics: load a preset, tweak it\nuse preset balanced-core\nadd RD-EMAS 5%\nif RDPU below 10% then min RDPU 15%\nlock RDPU\nband 5pp' },
-  { id: 'surgery', label: 'Universe surgery (keep/remove/scale/echo)', code: '# Shrink the universe, then rebalance\nuse preset balanced-core\nremove SR\nscale RDS-G by 80%\necho "checkpoint: gold added"\nadd RD-EMAS 5%\nlock RDPU\nband 5pp' }
+  { id: 'surgery', label: 'Universe surgery (keep/remove/scale/echo)', code: '# Shrink the universe, then rebalance\nuse preset balanced-core\nremove SR\nscale RDS-G by 80%\necho "checkpoint: gold added"\nadd RD-EMAS 5%\nlock RDPU\nband 5pp' },
+  { id: 'transfers', label: 'Transfers & rounding (move/round/swap)', code: '# Move points between sleeves, then tidy\nuse preset balanced-core\nmove RDS-G -> RD-EMAS 5%\nround RDPT to nearest 5%\nswap RDPU SR\necho "transfers done"\nband 5pp' }
 ];
 
 export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
@@ -407,7 +408,7 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
       }
     }
     const workTickers = new Set(work.map((w) => w.ticker.toUpperCase()));
-    const referenced = new Set([].concat(Object.keys(parsed.weightsByTicker), Object.keys(parsed.adds || {}), Object.keys(parsed.scales || {}), (parsed.conditionals || []).map((c) => c.targetTicker), (parsed.conditionals || []).map((c) => c.ticker), (parsed.removes || []).map((r) => r.ticker), parsed.only ? parsed.only.tickers : []));
+    const referenced = new Set([].concat(Object.keys(parsed.weightsByTicker), Object.keys(parsed.adds || {}), Object.keys(parsed.scales || {}), (parsed.conditionals || []).map((c) => c.targetTicker), (parsed.conditionals || []).map((c) => c.ticker), (parsed.removes || []).map((r) => r.ticker), parsed.only ? parsed.only.tickers : [], (parsed.moves || []).map((m) => m.from), (parsed.moves || []).map((m) => m.to), (parsed.rounds || []).map((r) => r.ticker), (parsed.swaps || []).map((s) => s.a), (parsed.swaps || []).map((s) => s.b)));
     const unknownTickers = Array.from(referenced).filter((t) => !workTickers.has(t));
     const allErrors = parsed.errors.concat(presetErrors, unknownTickers.map((t) => ({ line: 0, text: t, reason: t + ' is not in the working portfolio', hint: 'Add it from the Library first, fix the spelling, or use a preset that contains it' })));
     setRulesErrors(allErrors);
@@ -458,7 +459,7 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
     setBandPp(parsed.bandPp);
     const resolvedUniverse = resolveRulesUniverse(parsed);
     const workTickers = new Set(resolvedUniverse.work.map((w) => w.ticker.toUpperCase()));
-    const referenced = new Set([].concat(Object.keys(parsed.weightsByTicker), Object.keys(parsed.adds || {}), Object.keys(parsed.scales || {}), (parsed.conditionals || []).map((c) => c.targetTicker), (parsed.conditionals || []).map((c) => c.ticker), (parsed.removes || []).map((r) => r.ticker), parsed.only ? parsed.only.tickers : []));
+    const referenced = new Set([].concat(Object.keys(parsed.weightsByTicker), Object.keys(parsed.adds || {}), Object.keys(parsed.scales || {}), (parsed.conditionals || []).map((c) => c.targetTicker), (parsed.conditionals || []).map((c) => c.ticker), (parsed.removes || []).map((r) => r.ticker), parsed.only ? parsed.only.tickers : [], (parsed.moves || []).map((m) => m.from), (parsed.moves || []).map((m) => m.to), (parsed.rounds || []).map((r) => r.ticker), (parsed.swaps || []).map((s) => s.a), (parsed.swaps || []).map((s) => s.b)));
     const unknownTickers = Array.from(referenced).filter((t) => !workTickers.has(t));
     setRulesErrors(parsed.errors.concat(resolvedUniverse.presetErrors, unknownTickers.map((t) => ({ line: 0, text: t, reason: t + ' is not in the working portfolio', hint: 'Add it from the Library first, or fix the spelling' }))));
     const matched = resolvedUniverse.work.filter((w) => parsed.weightsByTicker[w.ticker.toUpperCase()] != null);
@@ -929,6 +930,9 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
                       {parsedPreview.removes && parsedPreview.removes.length > 0 && <> · remove <b>{parsedPreview.removes.map((r) => r.ticker).join(', ')}</b></>}
                       {parsedPreview.scales && Object.keys(parsedPreview.scales).length > 0 && <> · scale {Object.keys(parsedPreview.scales).map((k) => k + '×' + parsedPreview.scales[k]).join(', ')}</>}
                       {parsedPreview.echoes && parsedPreview.echoes.length > 0 && <> · {parsedPreview.echoes.length} echo(s)</>}
+                      {parsedPreview.moves && parsedPreview.moves.length > 0 && <> · move {parsedPreview.moves.map((m) => m.from + '→' + m.to + ' ' + m.amount + '%').join(', ')}</>}
+                      {parsedPreview.rounds && parsedPreview.rounds.length > 0 && <> · round {parsedPreview.rounds.map((r) => r.ticker + '→' + r.step + '%').join(', ')}</>}
+                      {parsedPreview.swaps && parsedPreview.swaps.length > 0 && <> · swap {parsedPreview.swaps.map((s) => s.a + '↔' + s.b).join(', ')}</>}
                       {previewUnknown.length > 0 && <span className="neg"> · not in portfolio: {previewUnknown.join(', ')}</span>}
                       {parsedPreview.duplicates.length > 0 && <span className="neg"> · duplicate lines: {parsedPreview.duplicates.join(', ')}</span>}
                     </div>
@@ -953,7 +957,7 @@ export default function Studio({ catalog, bySlug, query, onToast, RiskDots }) {
                     {execRunning && <button type="button" className="btn btn-sm" onClick={stopSteppedRun} aria-label="Stop stepped run">■ Stop</button>}
                     {execSteps.length > 0 && <span className="small mono muted" aria-live="polite">Step {Math.max(0, execIdx + 1)}/{execSteps.length}{execSteps[execIdx] ? ': ' + execSteps[execIdx].label : ''}</span>}
                     <button type="button" className="btn btn-sm" onClick={() => { setRulesText(rulesTextFor(holdings, bySlug)); setRulesErrors([]); }}>Regenerate from holdings</button>
-                    <span className="small muted" style={{ alignSelf: 'center' }}>Syntax: <span className="mono">TICKER target 20%</span> · <span className="mono">TICKER: 20%</span> · <span className="mono">"IDX30 ETF" 30%</span> · <span className="mono">band 5pp</span> · <span className="mono">lock TICKER</span> (keep weight) · <span className="mono">min/max TICKER N%</span> · <span className="mono">add TICKER N%</span> · <span className="mono">equalize</span> · <span className="mono">use preset balanced-core</span> · <span className="mono">if TICKER above N% then max TICKER M%</span> · <span className="mono">remove TICKER</span> · <span className="mono">keep only A, B</span> · <span className="mono">scale TICKER by 80%</span> · <span className="mono">echo "note"</span> · <span className="mono"># comments</span> · comma decimals accepted (12,5%)</span>
+                    <span className="small muted" style={{ alignSelf: 'center' }}>Syntax: <span className="mono">TICKER target 20%</span> · <span className="mono">TICKER: 20%</span> · <span className="mono">"IDX30 ETF" 30%</span> · <span className="mono">band 5pp</span> · <span className="mono">lock TICKER</span> (keep weight) · <span className="mono">min/max TICKER N%</span> · <span className="mono">add TICKER N%</span> · <span className="mono">equalize</span> · <span className="mono">use preset balanced-core</span> · <span className="mono">if TICKER above N% then max TICKER M%</span> · <span className="mono">remove TICKER</span> · <span className="mono">keep only A, B</span> · <span className="mono">scale TICKER by 80%</span> · <span className="mono">echo "note"</span> · <span className="mono">move A -&gt; B 10%</span> · <span className="mono">round A to nearest 5%</span> · <span className="mono">swap A B</span> · <span className="mono"># comments</span> · comma decimals accepted (12,5%)</span>
                   </div>
                 </div>
               )}

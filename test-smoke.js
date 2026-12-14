@@ -257,6 +257,28 @@ t('executeRules v4 universe surgery + scale + echo', () => {
     { slug: 'a', ticker: 'AAA', weight: 50 }, { slug: 'b', ticker: 'BBB', weight: 50 }
   ]), null);
 });
+t('executeRules v5 move/round/swap', () => {
+  const p5 = L.parseAllocationRules('move BBB -> AAA 10%\nround AAA to nearest 5%\nswap AAA BBB');
+  assert.equal(p5.moves[0].from, 'BBB');
+  assert.equal(p5.moves[0].to, 'AAA');
+  assert.equal(p5.moves[0].amount, 10);
+  assert.equal(p5.rounds[0].step, 5);
+  assert.deepEqual({ a: p5.swaps[0].a, b: p5.swaps[0].b }, { a: 'AAA', b: 'BBB' });
+  const exec = L.executeRules(p5, [
+    { slug: 'a', ticker: 'AAA', weight: 50 }, { slug: 'b', ticker: 'BBB', weight: 30 }, { slug: 'c', ticker: 'CCC', weight: 20 }
+  ]);
+  // move: AAA60/BBB20 -> round AAA60 -> swap AAA20/BBB60; normalize keeps sum100.
+  approx(exec.weights.find((x) => x.slug === 'a').weight, 20, 1e-9);
+  approx(exec.weights.find((x) => x.slug === 'b').weight, 60, 1e-9);
+  approx(exec.weights.find((x) => x.slug === 'c').weight, 20, 1e-9);
+  assert.ok(exec.steps.some((s) => /move BBB->AAA/.test(s.label)));
+  assert.ok(exec.steps.some((s) => /round AAA/.test(s.label)));
+  assert.ok(exec.steps.some((s) => /swap AAA <-> BBB/.test(s.label)));
+  const lockedMove = L.executeRules(L.parseAllocationRules('lock AAA\nmove AAA -> BBB 10%'), [
+    { slug: 'a', ticker: 'AAA', weight: 50 }, { slug: 'b', ticker: 'BBB', weight: 50 }
+  ]);
+  approx(lockedMove.weights.find((x) => x.slug === 'a').weight, 50, 1e-9);
+});
 
 const CAT = D.catalog();
 t('catalog size >= 12000', () => assert.ok(CAT.length >= 12000, 'size=' + CAT.length));

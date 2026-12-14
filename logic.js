@@ -515,7 +515,7 @@
   }
   function parseAllocationRules(text) {
     if (typeof text !== 'string') return null;
-    var weights = {}, bandPp = 5, errors = [], duplicates = [], locks = [], mins = {}, maxs = {}, adds = {}, conditionals = [], equalize = false, presetRef = '', weightLines = {}, addLines = {}, removes = [], only = null, scales = {}, scaleLines = {}, echoes = [], lines = text.split(/\r?\n/);
+    var weights = {}, bandPp = 5, errors = [], duplicates = [], locks = [], mins = {}, maxs = {}, adds = {}, conditionals = [], equalize = false, presetRef = '', weightLines = {}, addLines = {}, removes = [], only = null, scales = {}, scaleLines = {}, echoes = [], moves = [], rounds = [], swaps = [], lines = text.split(/\r?\n/);
     function num(s) { return parseFloat(String(s).replace(',', '.')); }
     function stripComment(line) {
       var inQ = false, i;
@@ -568,6 +568,25 @@
         else { scales[scTk] = scVal / 100; scaleLines[scTk] = lineNo; }
         return;
       }
+      var mMove = line.match(/^move\s+([A-Za-z0-9.\-]{1,12}|"[^"]{1,40}")\s*->\s*([A-Za-z0-9.\-]{1,12}|"[^"]{1,40}")\s*:?\s+(\d+(?:[.,]\d+)?)\s*%?$/i);
+      if (mMove) {
+        var mvAmt = num(mMove[3]);
+        if (!(mvAmt >= 0) || mvAmt > 100) errors.push({ line: lineNo, text: raw.trim(), reason: 'move amount must be between 0 and 100', hint: 'Try: move BBB -> AAA 10%' });
+        else moves.push({ from: mMove[1].replace(/^"|"$/g, '').toUpperCase(), to: mMove[2].replace(/^"|"$/g, '').toUpperCase(), amount: mvAmt, line: lineNo });
+        return;
+      }
+      var mRound = line.match(/^round\s+([A-Za-z0-9.\-]{1,12}|"[^"]{1,40}")\s+to\s+nearest\s+(\d+(?:[.,]\d+)?)\s*%?$/i);
+      if (mRound) {
+        var rdStep = num(mRound[2]);
+        if (!(rdStep > 0) || rdStep > 100) errors.push({ line: lineNo, text: raw.trim(), reason: 'rounding step must be above 0', hint: 'Try: round AAA to nearest 5%' });
+        else rounds.push({ ticker: mRound[1].replace(/^"|"$/g, '').toUpperCase(), step: rdStep, line: lineNo });
+        return;
+      }
+      var mSwap = line.match(/^swap\s+([A-Za-z0-9.\-]{1,12}|"[^"]{1,40}")\s+([A-Za-z0-9.\-]{1,12}|"[^"]{1,40})$/i);
+      if (mSwap) {
+        swaps.push({ a: mSwap[1].replace(/^"|"$/g, '').toUpperCase(), b: mSwap[2].replace(/^"|"$/g, '').toUpperCase(), line: lineNo });
+        return;
+      }
       var mPreset = line.match(/^(?:use\s+preset|preset)\s+(.+)$/i);
       if (mPreset) { presetRef = mPreset[1].trim().replace(/^"|"$/g, ''); return; }
       if (/^(equalize|set\s+all\s+equal)$/i.test(line)) { equalize = true; return; }
@@ -613,7 +632,7 @@
     var total = 0;
     Object.keys(weights).forEach(function (k) { total += weights[k]; });
     if (total > 100.0001) errors.push({ line: 0, text: '', reason: 'targets total ' + total.toFixed(1) + '% (>100%)', hint: 'Reduce somewhere by ' + (total - 100).toFixed(1) + 'pp' });
-    return { weightsByTicker: weights, bandPp: bandPp, errors: errors, duplicates: duplicates, totalPct: total, locks: locks, mins: mins, maxs: maxs, adds: adds, equalize: equalize, presetRef: presetRef, conditionals: conditionals, weightLines: weightLines, addLines: addLines, removes: removes, only: only, scales: scales, scaleLines: scaleLines, echoes: echoes };
+    return { weightsByTicker: weights, bandPp: bandPp, errors: errors, duplicates: duplicates, totalPct: total, locks: locks, mins: mins, maxs: maxs, adds: adds, equalize: equalize, presetRef: presetRef, conditionals: conditionals, weightLines: weightLines, addLines: addLines, removes: removes, only: only, scales: scales, scaleLines: scaleLines, echoes: echoes, moves: moves, rounds: rounds, swaps: swaps };
   }
   /* Full Rules interpreter: executes a parsed script over a universe of
      {slug,ticker,weight} and returns a per-statement trace. Pure and
@@ -703,6 +722,43 @@
         else desired[tgtW.slug] = cond.value;
       } else if (fires && isLocked(cond.targetTicker)) label += ' (locked, skipped)';
       snapshot(label, cond.line || 0);
+    });
+    // Moves: transfer percentage points between holdings (unlocked only).
+    (parsed.moves || []).forEach(function (mv) {
+      var fromW = null, toW = null, mi;
+      for (mi = 0; mi < work.length; mi++) {
+        if (work[mi].ticker === mv.from) fromW = work[mi];
+        if (work[mi].ticker === mv.to) toW = work[mi];
+      }
+      if (!fromW || !toW) { snapshot('move ' + mv.from + '->' + mv.to + ' skipped (ticker not in portfolio)', mv.line || 0); return; }
+      if (isLocked(mv.from) || isLocked(mv.to)) { snapshot('move ' + mv.from + '->' + mv.to + ' skipped (locked)', mv.line || 0); return; }
+      var actual = Math.min(mv.amount, desired[fromW.slug]);
+      desired[fromW.slug] -= actual;
+      desired[toW.slug] += actual;
+      snapshot('move ' + mv.from + '->' + mv.to + ' ' + actual.toFixed(1) + 'pp', mv.line || 0);
+    });
+    // Rounds: snap desired weight to nearest step.
+    (parsed.rounds || []).forEach(function (rd) {
+      var rw = null, ri;
+      for (ri = 0; ri < work.length; ri++) if (work[ri].ticker === rd.ticker) rw = work[ri];
+      if (!rw) { snapshot('round ' + rd.ticker + ' skipped (not in portfolio)', rd.line || 0); return; }
+      if (isLocked(rd.ticker)) { snapshot('round ' + rd.ticker + ' skipped (locked)', rd.line || 0); return; }
+      desired[rw.slug] = Math.max(0, Math.round(desired[rw.slug] / rd.step) * rd.step);
+      snapshot('round ' + rd.ticker + ' to nearest ' + rd.step + '% -> ' + desired[rw.slug].toFixed(1) + '%', rd.line || 0);
+    });
+    // Swaps: exchange desired weights of two holdings.
+    (parsed.swaps || []).forEach(function (sw) {
+      var aw = null, bw = null, si;
+      for (si = 0; si < work.length; si++) {
+        if (work[si].ticker === sw.a) aw = work[si];
+        if (work[si].ticker === sw.b) bw = work[si];
+      }
+      if (!aw || !bw) { snapshot('swap ' + sw.a + ' ' + sw.b + ' skipped (ticker not in portfolio)', sw.line || 0); return; }
+      if (isLocked(sw.a) || isLocked(sw.b)) { snapshot('swap ' + sw.a + ' ' + sw.b + ' skipped (locked)', sw.line || 0); return; }
+      var tmp = desired[aw.slug];
+      desired[aw.slug] = desired[bw.slug];
+      desired[bw.slug] = tmp;
+      snapshot('swap ' + sw.a + ' <-> ' + sw.b, sw.line || 0);
     });
     // Locks / bounds / normalize pool.
     var lockedSum = 0;

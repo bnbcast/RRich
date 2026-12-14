@@ -223,7 +223,12 @@ var MOTIFS = {
   fdx: 'truck', ups: 'truck', xom: 'derrick', cvx: 'derrick', medc: 'derrick', elsa: 'derrick',
   ko: 'bottle', pep: 'bottle', unvr: 'droplet', roti: 'bread', ultj: 'carton',
   amrt: 'storefront', midi: 'storefront', hero: 'storefront', pltr: 'rocket',
-  axp: 'shield', aig: 'shield', all: 'shield', trv: 'shield', pfe: 'cross', abt: 'cross', unh: 'cross'
+  axp: 'shield', aig: 'shield', all: 'shield', trv: 'shield', pfe: 'cross', abt: 'cross', unh: 'cross',
+  scma: 'screen', mncn: 'screen', emtk: 'screen', bmtr: 'screen', msin: 'screen', netv: 'screen',
+  pwon: 'building', bsde: 'building', smra: 'building', mtla: 'building', jrpt: 'building', dmas: 'building',
+  heal: 'cross', inaf: 'cross', kaef: 'cross', mrk: 'cross', amgn: 'cross', isrg: 'cross',
+  mlbi: 'bottle', lppf: 'storefront', rals: 'storefront', mapa: 'storefront', hero: 'storefront',
+  intp: 'mountain', smgr: 'mountain', tins: 'mountain', ptba: 'mountain', byan: 'mountain', itmg: 'mountain'
 };
 function drawMotif(kind, W, H, color) {
   var S = 'fill="none" stroke="' + color + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
@@ -308,6 +313,13 @@ function drawMotif(kind, W, H, color) {
     body = '<path d="M70 8 L108 20 L108 46 C108 66 92 78 70 86 C48 78 32 66 32 46 L32 20 Z" ' + S + '/><path d="M54 42 L66 54 L88 30" ' + S + '/>';
   } else if (kind === 'rocket') {
     body = '<path d="M70 6 C86 22 90 44 84 62 L56 62 C50 44 54 22 70 6 Z" ' + S + '/><circle cx="70" cy="34" r="8" ' + S + '/><path d="M56 56 L40 74 L54 72 M84 56 L100 74 L86 72 M64 66 L70 82 L76 66" ' + S + '/>';
+  } else if (kind === 'screen') {
+    body = '<rect x="24" y="24" width="92" height="52" rx="5" ' + S + '/><path d="M62 40 L88 52 L62 64 Z" fill="' + color + '" opacity=".7"/>' +
+      '<path d="M54 76 L86 76 M70 76 L70 84" ' + S + '/><path d="M46 16 L30 6 M94 16 L110 6" ' + S + '/>';
+  } else if (kind === 'building') {
+    body = '<rect x="46" y="14" width="48" height="68" ' + S + '/>' +
+      '<path d="M54 26 L62 26 M66 26 L74 26 M54 38 L62 38 M66 38 L74 38 M54 50 L62 50 M66 50 L74 50 M54 62 L62 62 M66 62 L74 62" ' + S + '/>' +
+      '<path d="M70 14 L70 4" ' + S + '/>';
   }
   return '<g transform="translate(' + (W - 176) + ',28)" opacity=".95" pointer-events="none">' + body + '</g>';
 }
