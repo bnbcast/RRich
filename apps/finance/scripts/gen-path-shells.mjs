@@ -6,7 +6,7 @@
    Article shells get per-article <title>/description, self-canonical, og:url and
    JSON-LD (DefinedTerm + BreadcrumbList) injected from catalog data — mirroring
    Schemarick's production shells. Canonical base from RRICH_BASE_URL. */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -54,7 +54,8 @@ function shell(relDir, html) {
   written++;
 }
 
-catalog.forEach((c) => {
+// Core-only shells at 100k-catalog scale; variant refreshes hydrate via 404.html SPA fallback.
+catalog.filter((c) => c.core).forEach((c) => {
   const canonical = `${BASE}/i/${c.slug}/`;
   const title = `${c.name} (${c.ticker}) — RRich`;
   const jsonLd = {
@@ -85,4 +86,5 @@ catalog.forEach((c) => {
     title: `${l.title} — RRich Learn`, description: l.goal, canonical: `${BASE}/learn/${l.id}/`
   }));
 });
-console.log(`gen-path-shells: wrote ${written} shells (${catalog.length} articles + 5 sections + ${(D.LESSONS || []).length} lessons)`);
+copyFileSync(indexHtml, join(dist, '404.html'));
+console.log(`gen-path-shells: wrote ${written} shells (${catalog.filter((c) => c.core).length} core articles + 5 sections + ${(D.LESSONS || []).length} lessons) + 404.html SPA fallback`);

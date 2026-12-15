@@ -62,6 +62,7 @@ function InstrumentArt({ inst, hero }) {
 function subcatOf(c) {
   const slug = c.slug || '';
   let m;
+  if ((m = slug.match(/^gov-bond-(\d+)m/))) return 'Gov Bond · ' + (Math.round(+m[1] / 12 * 10) / 10) + 'Y';
   if ((m = slug.match(/^gov-bond-(\d+)y/))) return 'Gov Bond · ' + m[1] + 'Y';
   if ((m = slug.match(/^corp-bond-([a-z]+)-(\d+)y/))) return 'Corp Bond · ' + m[1].toUpperCase().replace('P', '+') + ' · ' + m[2] + 'Y';
   if ((m = slug.match(/^retail-bond-(\d+)y/))) return 'Retail Bond · ' + m[1] + 'Y';

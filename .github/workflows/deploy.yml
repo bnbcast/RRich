@@ -25,15 +25,19 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Test (smoke suite)
-        run: npm test
-      - name: Build
-        env:
-          VITE_BASE: /RRich/
-          RRICH_BASE_URL: https://bnbcast.github.io/RRich
-        run: npm run build
+          cache-dependency-path: apps/finance/package-lock.json
+      - name: Install dependencies (all apps)
+        run: |
+          for app in finance fnb medicine; do
+            npm ci --prefix apps/$app
+          done
+      - name: Test (all apps + 100k catalog gate)
+        run: |
+          for app in finance fnb medicine; do
+            npm test --prefix apps/$app
+          done
+      - name: Build all apps + hub
+        run: node scripts/build-all.mjs
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

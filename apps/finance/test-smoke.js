@@ -281,7 +281,7 @@ t('executeRules v5 move/round/swap', () => {
 });
 
 const CAT = D.catalog();
-t('catalog size >= 12000', () => assert.ok(CAT.length >= 12000, 'size=' + CAT.length));
+t('catalog size >= 30000', () => assert.ok(CAT.length >= 30000, 'size=' + CAT.length));
 t('catalog slugs unique + well-formed', () => {
   const seen = new Set();
   CAT.forEach((c) => {

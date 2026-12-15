@@ -1,0 +1,24 @@
+{
+  "name": "rasarick",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "description": "Rasarick — FnB encyclopedia and recipe studio (React + Vite)",
+  "scripts": {
+    "dev": "node node_modules/vite/bin/vite.js",
+    "build": "node node_modules/vite/bin/vite.js build && node scripts/gen-path-shells.mjs && node scripts/generate-sitemap.mjs && node scripts/check-bundle.mjs",
+    "preview": "node node_modules/vite/bin/vite.js preview",
+    "test": "node test-smoke.js",
+    "icons": "node scripts/gen-icons.mjs",
+    "verify:sources": "node scripts/verify-sources.mjs",
+    "verify:sources:strict": "node scripts/verify-sources.mjs --strict --write-report"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^5.4.0"
+  }
+}

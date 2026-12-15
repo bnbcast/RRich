@@ -65,7 +65,7 @@
     inst({ slug: 'target-retirement-fund', ticker: 'TRF', name: 'Target Retirement Fund', cat: 'Mutual Funds & ETFs', classKey: 'balanced', sector: 'Multi-Asset · Glidepath', market: 'Indonesia/Global variants', currency: 'IDR', risk: 3, expReturn: 0.085, vol: 0.12, summary: 'Auto-glidepath fund that de-risks as the target year approaches.', rationale: 'One-fund automation of the equity→bond shift; check the actual glidepath and fees.', keyRisks: ['Glidepath may not match you', 'Fees', 'Target-date ≠ guarantee'], pros: ['Built-in rebalancing discipline', 'Simple for beginners'], suitableFor: 'Hands-off long-horizon savers.', specs: [['Type', 'Target-date fund'], ['Mechanism', 'Glidepath de-risking'], ['Currency', 'IDR variants exist'], ['Portfolio role', 'All-in-one core']] }),
 
     /* ---- bonds / sukuk archetypes ---- */
-    inst({ slug: 'indonesia-government-bond', ticker: 'FR', name: 'Indonesian Government Bond (FR)', cat: 'Bonds', classKey: 'bondGov', sector: 'Sovereign · IDR', market: 'Secondary (bond market)', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.05, summary: 'Fixed-rate IDR sovereign bond (FR series) paying semiannual coupons; tradable before maturity.', rationale: 'If held to maturity, IDR principal/coupons are sovereign obligations; selling early exposes price risk as yields move.', keyRisks: ['Price falls when yields rise (longer tenor = more)', 'Inflation erodes real return', 'Liquidity/spread on early sale'], pros: ['Sovereign IDR cash flows', 'Tradable secondary market'], suitableFor: 'Hold-to-maturity income builders and bond sleeves.', specs: [['Issuer', 'Republic of Indonesia'], ['Coupon', 'Fixed, semiannual'], ['Tradable', 'Yes (secondary)'], ['Model variants in catalog', '4,830 tenor×coupon combos']] }),
+    inst({ slug: 'indonesia-government-bond', ticker: 'FR', name: 'Indonesian Government Bond (FR)', cat: 'Bonds', classKey: 'bondGov', sector: 'Sovereign · IDR', market: 'Secondary (bond market)', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.05, summary: 'Fixed-rate IDR sovereign bond (FR series) paying semiannual coupons; tradable before maturity.', rationale: 'If held to maturity, IDR principal/coupons are sovereign obligations; selling early exposes price risk as yields move.', keyRisks: ['Price falls when yields rise (longer tenor = more)', 'Inflation erodes real return', 'Liquidity/spread on early sale'], pros: ['Sovereign IDR cash flows', 'Tradable secondary market'], suitableFor: 'Hold-to-maturity income builders and bond sleeves.', specs: [['Issuer', 'Republic of Indonesia'], ['Coupon', 'Fixed, semiannual'], ['Tradable', 'Yes (secondary)'], ['Model variants in catalog', '30,975 tenor×coupon combos']] }),
     inst({ slug: 'retail-government-bond', ticker: 'ORI/SR', name: 'Retail Government Bond (ORI/SR)', cat: 'Bonds', classKey: 'bondGov', sector: 'Sovereign · Retail IDR', market: 'Primary retail offering', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.02, summary: 'Fixed-rate retail sovereign bonds sold in small denominations (from Rp1 million typical).', rationale: 'Hold-to-maturity retail income; ORI is generally non-tradable, SR is tradable — check the series.', keyRisks: ['Lock-in if non-tradable series', 'Inflation', 'Series terms vary each offering'], pros: ['Small denominations', 'Sovereign-backed cash flows'], suitableFor: 'Beginner bond buyers with hold-to-maturity horizon.', specs: [['Issuer', 'Republic of Indonesia'], ['Minimum', 'Typically Rp1 million'], ['Coupon', 'Fixed, monthly (retail)'], ['Tradable', 'Depends on series']] }),
     inst({ slug: 'sukuk-retail-sr', ticker: 'SR', name: 'Retail Sukuk — Tradable Fixed (SR)', cat: 'Sukuk', classKey: 'sukuk', sector: 'Sovereign Sukuk · IDR', market: 'Primary retail + secondary', currency: 'IDR', risk: 2, expReturn: 0.065, vol: 0.025, summary: 'Fixed imbal hasil sukuk backed by state assets (ijara/wakalah structure); tradable on secondary market.', rationale: 'Income from underlying asset returns, not interest; sovereign/APBN backing similar to conventional SBN.', keyRisks: ['Early-sale price risk', 'Inflation', 'Series terms vary'], pros: ['Tradable (exit before maturity)', 'Monthly payments typical'], suitableFor: 'Sharia-compliant retail income with an exit option.', specs: [['Structure', 'Ijara / wakalah (per prospectus)'], ['Return', 'Fixed imbal hasil'], ['Tradable', 'Yes (secondary)'], ['Minimum', 'Typically Rp1 million']] }),
     inst({ slug: 'sukuk-retail-st', ticker: 'ST', name: 'Retail Sukuk — Floating with Floor (ST)', cat: 'Sukuk', classKey: 'sukuk', sector: 'Sovereign Sukuk · IDR', market: 'Primary retail (non-tradable)', currency: 'IDR', risk: 2, expReturn: 0.06, vol: 0.015, summary: 'Floating imbal hasil linked to BI rate with a guaranteed minimum (floor); cannot be traded, with limited early redemption after ~12 months.', rationale: 'Return follows policy rate above the floor; liquidity is intentionally constrained.', keyRisks: ['Non-tradable lock-in', 'Floating reset uncertainty', 'Early-redemption caps apply'], pros: ['Floor protects minimum return', 'Rises with BI rate'], suitableFor: 'Buy-and-hold retail investors who can commit for the tenor.', specs: [['Return', 'Floating + floor'], ['Tradable', 'No (early redemption facility)'], ['Minimum', 'Typically Rp1 million'], ['Structure', 'Wakalah (per prospectus)']] }),
@@ -522,7 +522,8 @@
     v.specs = (family.specs || []).concat(deltaSpecs || []);
     v.isModelVariant = true;
     var hm;
-    if ((hm = slug.match(/^deposit-(\d+)m-/))) v.horizon = +hm[1] >= 12 ? '1y+ (match the date)' : hm[1] + ' months';
+    if ((hm = slug.match(/^gov-bond-(\d+)m-/))) v.horizon = +hm[1] >= 12 ? Math.round(+hm[1] / 12 * 10) / 10 + 'Y tenor' : hm[1] + ' months';
+    else if ((hm = slug.match(/^deposit-(\d+)m-/))) v.horizon = +hm[1] >= 12 ? '1y+ (match the date)' : hm[1] + ' months';
     else if ((hm = slug.match(/^(?:gov-bond|corp-bond-[a-z]+|retail-bond|sukuk-(?:sr|st))-(\d+)y-/))) v.horizon = hm[1] + '-year tenor';
     return v;
   }
@@ -544,15 +545,15 @@
 
     /* Government bonds (model): tenor x coupon grid (1/8% coupon steps, like real series) */
     var govTenors = [], tnI;
-    for (tnI = 1; tnI <= 30; tnI++) govTenors.push(tnI);
+    for (tnI = 12; tnI <= 360; tnI += 2) govTenors.push(tnI); // months, step 2
     var ci, ti;
     for (ti = 0; ti < govTenors.length; ti++) {
-      for (ci = 0; ci <= 160; ci++) {
-        var cpn = 0.035 + ci * 0.0003125, tn = govTenors[ti];
+      for (ci = 0; ci <= 176; ci++) {
+        var cpn = 0.03 + ci * 0.0003125, tnM = govTenors[ti], tn = tnM / 12;
         var cnum = Math.round(cpn * 10000);
-        out.push(cloneVariant(fr, 'gov-bond-' + tn + 'y-' + cnum, 'Government Bond (model) — ' + tn + 'Y · ' + pctStr(cpn) + ' coupon',
+        out.push(cloneVariant(fr, 'gov-bond-' + tnM + 'm-' + cnum, 'Government Bond (model) — ' + tn + 'Y · ' + pctStr(cpn) + ' coupon',
           { expReturn: Math.min(0.095, cpn), vol: Math.min(0.12, 0.012 + tn * 0.004), risk: tn >= 10 ? 3 : 2, summary: 'Model FR-style sovereign bond variant: ' + tn + '-year tenor, ' + pctStr(cpn) + ' fixed coupon (semiannual). Parametric illustration — not a specific traded series.' },
-          [['Tenor', tn + ' years'], ['Coupon (model)', pctStr(cpn)], ['Coupon frequency', 'Semiannual'], ['Variant type', 'Model — check live series terms']]));
+          [['Tenor', tnM + ' months'], ['Coupon (model)', pctStr(cpn)], ['Coupon frequency', 'Semiannual'], ['Variant type', 'Model — check live series terms']]));
       }
     }
     /* Corporate bonds (model): rating x tenor x coupon scenario */
@@ -562,12 +563,12 @@
       { r: 'BB', adj: 0.050, risk: 4, volBase: 0.090 }, { r: 'B', adj: 0.070, risk: 5, volBase: 0.120 },
       { r: 'CCC', adj: 0.100, risk: 5, volBase: 0.160 }
     ];
-    var corpTenors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20], scen = (function () { var a = []; for (var si2 = -8; si2 <= 8; si2++) a.push(si2 * 0.00125); return a; })();
+    var corpTenors = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20], scen = (function () { var a = []; for (var si2 = -16; si2 <= 16; si2++) a.push(si2 * 0.000625); return a; })();
     ratings.forEach(function (g) {
       corpTenors.forEach(function (tn2) {
         scen.forEach(function (s, si) {
           var base = 0.05 + Math.min(tn2, 20) * 0.0015 + g.adj + s;
-          base = Math.round(base * 800) / 800;
+          base = Math.round(base * 1600) / 1600;
           var cn = Math.round(base * 10000);
           var grade = g.r === 'BBB' ? ' — lowest investment grade, near speculative threshold' : (g.r === 'BB' || g.r === 'B' || g.r === 'CCC' ? ' — below investment grade / speculative' : '');
           out.push(cloneVariant(corp, 'corp-bond-' + g.r.toLowerCase().replace('+', 'p') + '-' + tn2 + 'y-' + cn, 'Corporate Bond (model) — ' + g.r + ' · ' + tn2 + 'Y · ' + pctStr(base),
@@ -578,8 +579,8 @@
     });
     /* Retail government bonds (model) */
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15].forEach(function (tn3) {
-      for (var rc = 0; rc <= 56; rc++) {
-        var rcpn = 0.0425 + rc * 0.000625, rn = Math.round(rcpn * 10000);
+      for (var rc = 0; rc <= 112; rc++) {
+        var rcpn = 0.0425 + rc * 0.0003125, rn = Math.round(rcpn * 10000);
         out.push(cloneVariant(retail, 'retail-bond-' + tn3 + 'y-' + rn, 'Retail Bond (model) — ' + tn3 + 'Y · ' + pctStr(rcpn),
           { expReturn: rcpn, vol: 0.015, risk: 2, summary: 'Model retail sovereign bond: ' + tn3 + '-year tenor, ' + pctStr(rcpn) + ' fixed coupon. Series terms (tradability, minimum) vary per offering.' },
           [['Tenor', tn3 + ' years'], ['Coupon (model)', pctStr(rcpn)], ['Minimum (typical)', 'Rp1 million']]));
@@ -588,7 +589,7 @@
     /* Sukuk SR/ST (model) */
     [{ fam: sr, code: 'sr', label: 'Sukuk SR (model)', vol: 0.025, desc: 'Fixed imbal hasil, tradable' }, { fam: st, code: 'st', label: 'Sukuk ST (model)', vol: 0.010, desc: 'Floating with floor, non-tradable' }].forEach(function (cfg) {
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (tn4) {
-        (function () { var a = []; for (var oi = -16; oi <= 16; oi++) a.push(oi * 0.000625); return a; })().forEach(function (off) {
+        (function () { var a = []; for (var oi = -32; oi <= 32; oi++) a.push(oi * 0.0003125); return a; })().forEach(function (off) {
           var rate = Math.round((0.06 + tn4 * 0.0008 + off) * 20000) / 20000, rn2 = Math.round(rate * 10000);
           out.push(cloneVariant(cfg.fam, 'sukuk-' + cfg.code + '-' + tn4 + 'y-' + rn2, cfg.label + ' — ' + tn4 + 'Y · ' + pctStr(rate),
             { expReturn: rate, vol: cfg.vol, risk: 2, summary: 'Model retail sukuk variant: ' + cfg.desc + ', ' + tn4 + '-year tenor, ' + pctStr(rate) + ' imbal hasil. Check the live series prospectus.' },
@@ -613,7 +614,7 @@
     });
     /* Gold bars (model): size x form x purity x premium tier */
     var sizes = [0.1, 0.25, 0.5, 1, 2, 2.5, 3, 5, 10, 15, 20, 25, 30, 50, 75, 100, 200, 250, 500, 750, 1000];
-    var premTiers = [{ t: 'standard', label: 'Standard Premium' }, { t: 'premium', label: 'Premium' }, { t: 'collector', label: 'Collector' }, { t: 'wholesale', label: 'Wholesale' }, { t: 'gift', label: 'Gift/Carded' }];
+    var premTiers = [{ t: 'standard', label: 'Standard Premium' }, { t: 'premium', label: 'Premium' }, { t: 'collector', label: 'Collector' }, { t: 'wholesale', label: 'Wholesale' }, { t: 'gift', label: 'Gift/Carded' }, { t: 'investment', label: 'Investment Grade' }, { t: 'retail', label: 'Retail Pack' }, { t: 'assay', label: 'Assayed Sealed' }];
     sizes.forEach(function (sz) {
       ['bar', 'coin'].forEach(function (form) {
         ['999.9', '999', '916'].forEach(function (purity) {
